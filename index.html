@@ -273,7 +273,7 @@ button{ -webkit-tap-highlight-color:transparent }
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-08.8";
+const APP_VERSION="2026-12-08.9";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -589,7 +589,43 @@ function buildNet(){ if(!D.net) return; const c=D.net.c; CH=new Array(c.length);
   const find=x=>{ let p=1; while(up[x]!==x){ p*=par[x]; x=up[x]; } return [x,p]; };
   for(const e of [...W.values()].sort((x,y)=>y.rs.size-x.rs.size)){ const [ra,pa]=find(e.a), [rb,pb]=find(e.b); if(ra===rb) continue; up[rb]=ra; par[rb]=pa*pb*e.par; }
   chainSign=new Int8Array(CH.length); for(let k=0;k<CH.length;k++) chainSign[k]=find(k)[1];
-  buildCorridors(); fillGaps(); }
+  buildCorridors(); fillGaps(); optimiseOrder(); }
+/* Line order on every street, chosen to minimise crossings (as in LOOM, Bast & Brosi):
+   - two lines going together from one street into the next should not swap sides;
+   - where two lines split at a junction, the one turning left should already be on the left.
+   Start from a fixed ranking, then improve with adjacent swaps until nothing gets better. */
+let laneOrder=null;
+function optimiseOrder(){ const t0=performance.now(); const nC=CH.length;
+  const deg=k=>{ const c=CH[k]; return c.length<3&&Math.hypot(c[0][0]-c[c.length-1][0],c[0][1]-c[c.length-1][1])<1.5; };
+  // outward direction of each chain end (k*2+e, e=0 start, e=1 end)
+  const outDir=new Float32Array(nC*4); for(let k=0;k<nC;k++){ const c=CH[k]; for(const e of [0,1]){ const p=e?c[c.length-1]:c[0]; let q=null;
+      for(let i=1;i<c.length;i++){ const cand=e?c[c.length-1-i]:c[i]; if(Math.hypot(cand[0]-p[0],cand[1]-p[1])>3){ q=cand; break; } } if(!q) q=e?c[0]:c[c.length-1];
+      const L=Math.hypot(q[0]-p[0],q[1]-p[1])||1; outDir[(k*2+e)*2]=(q[0]-p[0])/L; outDir[(k*2+e)*2+1]=(q[1]-p[1])/L; } }
+  // passes: line goes through a node from end s to end o
+  const byEnd=new Map();  // end s -> Map(line -> Set of other ends o)
+  const addPass=(ri,s,o)=>{ let m=byEnd.get(s); if(!m) byEnd.set(s,m=new Map()); let st=m.get(ri); if(!st) m.set(ri,st=new Set()); st.add(o); };
+  D.pats.forEach(P=>{ let prev=0; for(const r of P.path){ const k=Math.abs(r)-1; if(deg(k)) continue;
+      if(prev){ const a=Math.abs(prev)-1; if(a!==k){ const s=a*2+(prev>0?1:0), o=k*2+(r>0?0:1); addPass(P.route,s,o); addPass(P.route,o,s); } } prev=r; } });
+  // position of a line on a chain end, measured to the left of the outward direction
+  const pos=new Array(nC); laneOrder=new Array(nC);
+  for(let k=0;k<nC;k++){ laneOrder[k]=chainSign[k]<0?chainRoutes[k].slice().reverse():chainRoutes[k].slice(); /* start: the usual ranking, same side along each corridor */ const m=new Map(); laneOrder[k].forEach((ri,i)=>m.set(ri,i)); pos[k]=m; }
+  const q=(end,ri)=>{ const k=end>>1, p=pos[k].get(ri); return (end&1)?-p:p; };
+  const ang=(s,o)=>{ const tx=-outDir[s*2], ty=-outDir[s*2+1], ox=outDir[o*2], oy=outDir[o*2+1]; return Math.atan2(tx*oy-ty*ox, tx*ox+ty*oy); };
+  // cost of the relative placement of lines A and B around chain end s
+  const pairCostAt=(s,A,B)=>{ const m=byEnd.get(s); if(!m) return 0; const oa=m.get(A), ob=m.get(B); if(!oa||!ob) return 0; let c=0;
+    for(const o1 of oa) for(const o2 of ob){
+      if(o1===o2){ if((o1>>1)===(s>>1)) continue; const pa=pos[o1>>1].has(A)&&pos[o1>>1].has(B); if(!pa) continue; if((q(s,A)-q(s,B))*(q(o1,A)-q(o1,B))>0) c+=2; }   // go on together but swap sides: a crossing
+      else { const aA=ang(s,o1), aB=ang(s,o2); if(Math.abs(aA-aB)<0.05) continue; if((aA>aB)!==(q(s,A)<q(s,B))) c+=1; } }                                // split the wrong way round
+    return c; };
+  const pairCost=(k,A,B)=>pairCostAt(k*2,A,B)+pairCostAt(k*2+1,A,B);
+  let swaps=0;
+  for(let pass=0;pass<8;pass++){ let changed=0;
+    for(let k=0;k<nC;k++){ const ord=laneOrder[k]; if(ord.length<2) continue;
+      for(let i=0;i+1<ord.length;i++){ const A=ord[i], B=ord[i+1]; const before=pairCost(k,A,B);
+        if(!before) continue; pos[k].set(A,i+1); pos[k].set(B,i); const after=pairCost(k,A,B);
+        if(after<before){ ord[i]=B; ord[i+1]=A; changed++; } else { pos[k].set(A,i); pos[k].set(B,i+1); } } }
+    swaps+=changed; if(!changed) break; }
+  console.log('line order:',swaps,'swaps in',Math.round(performance.now()-t0),'ms'); }
 // a line that stops at one platform and leaves from the next one a few metres on would show a hole there: bridge such short gaps
 let routeFill=new Map();
 function fillGaps(){ routeFill=new Map(); const len=k=>{ const c=CH[k]; return Math.hypot(c[0][0]-c[c.length-1][0],c[0][1]-c[c.length-1][1]); };
@@ -661,10 +697,13 @@ function patTopo(key,pats){ let t=_topo.get(key); if(t) return t; const ch=new S
   t={chains:[...ch],links}; _topo.set(key,t); return t; }
 // one Path2D per item: its streets moved into their lane and trimmed, plus short diagonal links between them
 function lanePaths(items,offOf,trimW){
-  return items.map((it,j)=>{ const p=new Path2D(), T=patTopo(it.tk,it.pats), segs=new Map();
-    for(const k of T.chains){ const pts=trimEnds(offsetLine(CH[k],offOf(j,k)),trimW); segs.set(k,pts); p.moveTo(pts[0][0],-pts[0][1]); for(let i=1;i<pts.length;i++) p.lineTo(pts[i][0],-pts[i][1]); }
-    if(trimW) for(let i=0;i<T.links.length;i+=2){ const r1=T.links[i], r2=T.links[i+1]; const a=segs.get(Math.abs(r1)-1), b=segs.get(Math.abs(r2)-1);
-      const e=r1>0?a[a.length-1]:a[0], st=r2>0?b[0]:b[b.length-1]; p.moveTo(e[0],-e[1]); p.lineTo(st[0],-st[1]); }
+  return items.map((it,j)=>{ const p=new Path2D(), T=patTopo(it.tk,it.pats), segs=new Map(), full=new Map();
+    for(const k of T.chains){ const o=offsetLine(CH[k],offOf(j,k)), pts=trimEnds(o,trimW); full.set(k,o); segs.set(k,pts); p.moveTo(pts[0][0],-pts[0][1]); for(let i=1;i<pts.length;i++) p.lineTo(pts[i][0],-pts[i][1]); }
+    if(trimW) for(let i=0;i<T.links.length;i+=2){ const r1=T.links[i], r2=T.links[i+1], k1=Math.abs(r1)-1, k2=Math.abs(r2)-1; const a=segs.get(k1), b=segs.get(k2); if(!a||!b) continue;
+      const e=r1>0?a[a.length-1]:a[0], st=r2>0?b[0]:b[b.length-1];
+      // bend through the junction: the control point is where the two lanes would meet
+      const fa=full.get(k1), fb=full.get(k2), ca=r1>0?fa[fa.length-1]:fa[0], cb=r2>0?fb[0]:fb[fb.length-1];
+      p.moveTo(e[0],-e[1]); p.quadraticCurveTo((ca[0]+cb[0])/2,-(ca[1]+cb[1])/2,st[0],-st[1]); }
     return p; }); }
 const _netCache=new Map(); let _netPending=null, _netLay=null;
 // while zooming, keep showing the nearest ready zoom level and build the exact one when the browser is idle
@@ -675,9 +714,10 @@ function netPaths(){ if(!CH) return routePaths; if(view.s<0.22) return netPathsA
   return near; }
 function netPathsAt(bk){ const key=bk==null?'c':bk; let r=_netCache.get(key); if(r) return r;
   const s=bk==null?0:Math.pow(1.3,bk), sp=bk==null?0:Math.min(2.4,Math.max(1.4,1+s*1.1))/s, band=bk==null?0:(5+s*22)/s;
-  if(!_netLay) _netLay=laneLayout(k=>chainRoutes[k],ri=>catRank(ri)*1000+ri);
+  const unit=new Float32Array(CH.length); for(let k=0;k<CH.length;k++){ const n=laneOrder[k].length; if(n) unit[k]=Math.min(sp,band/n); }
+  const idx=new Map(); for(let k=0;k<CH.length;k++) laneOrder[k].forEach((ri,i)=>idx.set(ri*100000+k,i-(laneOrder[k].length-1)/2));
   const ris=[...routeChains.keys()];
-  const paths=lanePaths(ris.map(ri=>({tk:'r'+ri,pats:routePats(ri)})),(j,k)=>{ const L=_netLay.get(k); if(!L) return 0; return (L.slot.get(ris[j])||0)*Math.min(sp,band/L.n)*L.sign; }, bk==null?0:12/s);
+  const paths=lanePaths(ris.map(ri=>({tk:'r'+ri,pats:routePats(ri)})),(j,k)=>(idx.get(ris[j]*100000+k)||0)*unit[k], bk==null?0:12/s);
   const order=c=>({EXPRESSO:9,'LIGEIRÃO':8,LIGEIRINHO:7,INTERBAIRROS:6,TRONCAL:5}[c]||1);
   r=ris.map((ri,j)=>({ri,p:paths[j],cat:D.routes[ri][3]})).sort((a,b)=>order(a.cat)-order(b.cat));
   if(_netCache.size>10) _netCache.delete(_netCache.keys().next().value); _netCache.set(key,r); return r; }
@@ -686,9 +726,11 @@ const _selCache=new Map();
 function selPaths(items,wpx){ // items: [{id, ri, chains: Map(chain -> sign), pats:[pi...]}]
   const key=items.map(i=>i.id).join(',')+'|'+laneBucket()+'|'+wpx; let r=_selCache.get(key); if(r) return r;
   const use=new Map(); items.forEach((it,j)=>{ for(const k of it.chains.keys()){ let a=use.get(k); if(!a) use.set(k,a=[]); if(!a.includes(j)) a.push(j); } });
-  const lay=laneLayout(k=>use.get(k),j=>j); let maxN=1; for(const L of lay.values()) maxN=Math.max(maxN,L.n);
+  // same order as the full map, keeping only the selected lines
+  const off=new Map(); let maxN=1;
+  for(const [k,a] of use){ const rank=new Map(laneOrder[k].map((ri,i)=>[ri,i])); a.sort((x,y)=>(rank.get(items[x].ri)??0)-(rank.get(items[y].ri)??0)); maxN=Math.max(maxN,a.length); a.forEach((j,qi)=>off.set(j*100000+k,qi-(a.length-1)/2)); }
   const lanePx=Math.min(wpx,Math.max(2,40/maxN)), sp=lanePx/view.s;
-  const paths=lanePaths(items.map(it=>({tk:it.id,pats:it.pats})),(j,k)=>{ const L=lay.get(k); return L?(L.slot.get(j)||0)*sp*L.sign:0; }, maxN>1?12/view.s:0);
+  const paths=lanePaths(items.map(it=>({tk:it.id,pats:it.pats})),(j,k)=>(off.get(j*100000+k)||0)*sp, maxN>1?12/view.s:0);
   r={paths,lanePx}; if(_selCache.size>6) _selCache.delete(_selCache.keys().next().value); _selCache.set(key,r); return r; }
 // points along a pattern from stop position a to stop position b
 function patPts(P,a,b){ const out=[]; const i0=P.sidx[a], i1=P.sidx[b];
