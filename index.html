@@ -258,7 +258,7 @@ button{ -webkit-tap-highlight-color:transparent }
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-08.1";
+const APP_VERSION="2026-12-08.2";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -1155,7 +1155,7 @@ function legsHTML(it){
 function nextTrips(P,day,pos,t,n){ const T=P.T[day]; const out=[]; for(let i=0;i<T.st.length;i++){ const tt=T.tm[i*T.L+pos]; if(tt>=t) out.push(tt);} out.sort((a,b)=>a-b); return out.slice(0,n); }
 
 /* ================= live buses (URBS GPS, through the Rota Curitiba relay) ================= */
-const LIVE_DEFAULT='';
+const LIVE_DEFAULT='https://rota-curitiba.arthurpims.workers.dev';
 let LIVE_URL=LIVE_DEFAULT; try{ const q=new URLSearchParams(location.search).get('live'); if(q!=null){ if(q) localStorage.setItem('rc-live',q); else localStorage.removeItem('rc-live'); } LIVE_URL=(localStorage.getItem('rc-live')||LIVE_DEFAULT).replace(/\/+$/,''); }catch(e){}
 const live={buses:new Map(),timer:null,busy:false,ok:false,warm:false,fails:0,key:'',legs:new Map(),hist:new Map(),chk:0};
 function liveItin(){ if(!LIVE_URL||document.hidden||state.sel<0||state.stopSel||!D) return null; const it=state.itins[state.sel]; if(!it||!it.legs.some(l=>l.type==='ride')) return null;
