@@ -290,7 +290,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.20";
+const APP_VERSION="2026-12-09.21";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -1688,7 +1688,9 @@ function liveCands(pi,pos,day,n,col,maxF=Infinity){ const P=D.pats[pi], code=D.r
     const whole=projStops(P,b.x,b.y,0,P.stops.length-1); if(!whole||whole.d>130) continue;
     /* standing at the first stop of this direction: it is about to start it (its sign may still show the trip it just finished),
        and leaves at its scheduled time */
-    if(whole.f<=0.35&&whole.d<=60&&gpsAge(b.dthr,n)<=330&&startsAtTerm){ waiting.push(b); continue; }   // only where the direction starts at a terminal (a variant starting mid-route: buses just drive past)   // decided below, once we know which departures the moving buses are running
+    /* standing at the terminal where this direction starts: which departure it will run can't be told from its position (measured:
+       wrong by ~9 min on average), so no live time for it — the trip keeps the timetable until the bus sets off */
+    if(whole.f<=0.35&&whole.d<=60&&startsAtTerm) continue;   // decided below, once we know which departures the moving buses are running
     // direction: going backwards along the pattern, or clearly heading to the other direction's stops → not this one
     const hk=b.id+'|'+pi, h=live.hist.get(hk); if(!h||h.x!==b.x||h.y!==b.y) live.hist.set(hk,{f:whole.f,x:b.x,y:b.y,pf:h?(h.x!==b.x||h.y!==b.y?h.f:h.pf):null});
     const pf=live.hist.get(hk).pf; if(pf!=null&&whole.f<pf-0.3) continue;
