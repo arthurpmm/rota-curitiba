@@ -290,7 +290,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.24";
+const APP_VERSION="2026-12-09.25";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -1466,6 +1466,8 @@ function setupSearch(which){
   const place=()=>{ if(!phone()||!P.classList.contains('searching')||box.style.display!=='block') return; const r=inp.closest('.field').getBoundingClientRect(), vv=window.visualViewport;
     const bottom=vv?vv.height+vv.offsetTop:innerHeight, top=r.bottom+6; box.style.left=r.left+'px'; box.style.width=r.width+'px'; box.style.top=top+'px'; box.style.maxHeight=Math.max(120,bottom-top-10)+'px';
     const q=box.getBoundingClientRect(); if(Math.abs(q.left-r.left)>0.5||Math.abs(q.top-top)>0.5){ box.style.left=(2*r.left-q.left)+'px'; box.style.top=(2*top-q.top)+'px'; } };   // the panel may be the reference for 'fixed' (backdrop blur): correct by what we measure
+  const pin=()=>{ if(!phone()||!P.classList.contains('searching')) return; const off=window.visualViewport?Math.max(0,visualViewport.offsetTop):0;
+    P.style.top=`calc(${Math.round(off)}px + max(8px, env(safe-area-inset-top)))`; };   // iPhone shifts the visible area up for the keyboard: stay at the top of what is visible
   const showP=()=>{ show(); requestAnimationFrame(place); };
   /* move the panel smoothly: measure, switch, then animate from the old position (FLIP) */
   const slide=fn=>{ P.style.animation="none";   // the opening slide-in must not restart when the class changes
@@ -1473,9 +1475,9 @@ function setupSearch(which){
     if(Math.abs(dy)<2||matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
     box.style.opacity='0'; const a=P.animate([{transform:`translateY(${dy}px)`},{transform:'translateY(0)'}],{duration:320,easing:'cubic-bezier(.2,.8,.2,1)'});
     a.finished.then(()=>{ place(); box.style.opacity=''; }).catch(()=>{ box.style.opacity=''; }); return a; };
-  if(window.visualViewport){ visualViewport.addEventListener('resize',place); visualViewport.addEventListener('scroll',place); }
-  inp.addEventListener('input',showP); inp.addEventListener('focus',()=>{ if(phone()&&!P.classList.contains('searching')) slide(()=>{ P.classList.remove('collapsed'); P.classList.add('searching'); }); inp.select(); showP(); }); inp.addEventListener('click',()=>{ if(box.style.display!=='block') showP(); });
-  inp.addEventListener('blur',()=>setTimeout(()=>{ box.style.display='none'; if(!document.activeElement||!document.activeElement.matches('#fromIn,#toIn')){ if(P.classList.contains('searching')) slide(()=>P.classList.remove('searching')); box.style.cssText=''; draw(); } },180));
+  if(window.visualViewport){ const vvMove=()=>{ pin(); place(); }; visualViewport.addEventListener('resize',vvMove); visualViewport.addEventListener('scroll',vvMove); }
+  inp.addEventListener('input',showP); inp.addEventListener('focus',()=>{ if(phone()&&!P.classList.contains('searching')) slide(()=>{ P.classList.remove('collapsed'); P.classList.add('searching'); pin(); }); inp.select(); showP(); }); inp.addEventListener('click',()=>{ if(box.style.display!=='block') showP(); });
+  inp.addEventListener('blur',()=>setTimeout(()=>{ box.style.display='none'; if(!document.activeElement||!document.activeElement.matches('#fromIn,#toIn')){ if(P.classList.contains('searching')) slide(()=>{ P.classList.remove('searching'); P.style.top=''; }); box.style.cssText=''; draw(); } },180));
   inp.addEventListener('keydown',e=>{ if(e.key==='ArrowDown'){act=Math.min(items.length-1,act+1);} else if(e.key==='ArrowUp'){act=Math.max(0,act-1);} else if(e.key==='Enter'){choose(act<0?0:act);e.preventDefault();return;} else return; [...box.children].forEach((c,i)=>c.classList.toggle('act',i===act)); e.preventDefault(); });
   box.addEventListener('mousedown',e=>{ const d=e.target.closest('[data-i]'); if(d){ e.preventDefault(); choose(+d.dataset.i);} });
 }
