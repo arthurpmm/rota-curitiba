@@ -273,7 +273,7 @@ button{ -webkit-tap-highlight-color:transparent }
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-08.3";
+const APP_VERSION="2026-12-08.4";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -627,7 +627,9 @@ function drawPlaces(){
   vis.sort((a,b)=>(PRIO[PL[a].cat]||8)-(PRIO[PL[b].cat]||8));
   const minP=view.s<1.4?4:view.s<2.5?6:9;          // farther out: only the main kinds of places
   ctx.save(); ctx.textAlign='center'; ctx.textBaseline='middle';
+  const zs=visZones();
   for(const i of vis){ const p=PL[i]; if((PRIO[p.cat]||8)>minP) continue; const [px,py]=w2s(p.x,p.y); if(px<-20||px>W+20||py<-20||py>H+20) continue;
+      if(zs.length&&inZone(zs,p.x,p.y)) continue;      // inside a terminal: only its platforms
       const lbl=view.s>=1.8? p.name.slice(0,26) : ''; ctx.font='500 10.5px Inter,sans-serif'; const lw=lbl? ctx.measureText(lbl).width+16 : 0;
       const cx=Math.floor((px-12)/cell), cy=Math.floor(py/cell), cx2=Math.floor((px+12+lw)/cell); let busy=false;
       for(let gx2=cx-1;gx2<=cx2+1&&!busy;gx2++) for(let dy=-1;dy<=1;dy++) if(occ.has(gx2+','+(cy+dy))){ busy=true; break; }
@@ -761,6 +763,25 @@ function drawBasemap(){
   line(2,BMSTYLE.road,wTer); line(1,BMSTYLE.sec,wSec); line(0,BMSTYLE.major,wMaj);
   ctx.restore();
 }
+/* ---- terminals: a solid area at close zoom, with the tangle of bus paths inside it hidden ---- */
+let termZones=null;
+function hull(pts){ pts=pts.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]); const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+  const lo=[],up=[]; for(const p of pts){ while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0) lo.pop(); lo.push(p); }
+  for(let i=pts.length-1;i>=0;i--){ const p=pts[i]; while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p)<=0) up.pop(); up.push(p); }
+  up.pop(); lo.pop(); return lo.concat(up); }
+function buildTermZones(){ termZones=[]; const Rb=38;
+  for(const g of searchIdx){ if(!g.term||g.stops.length<2) continue; const pts=[];
+    for(const st of g.stops){ const m=markerPos(st); for(const [x,y] of [[SX[st],SY[st]],m]) for(let k=0;k<12;k++){ const a=k*Math.PI/6; pts.push([x+Math.cos(a)*Rb,y+Math.sin(a)*Rb]); } }
+    const h=hull(pts); const path=new Path2D(); h.forEach(([x,y],i)=>i?path.lineTo(x,-y):path.moveTo(x,-y)); path.closePath();
+    let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity; for(const [x,y] of h){ x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
+    termZones.push({g,h,path,x0,y0,x1,y1}); } }
+const ZONE_S=0.35;      // zoom from which terminals are drawn as areas
+function visZones(){ if(view.s<ZONE_S||!searchIdx) return []; if(!termZones) buildTermZones(); const [wx0,wy1]=s2w(0,0),[wx1,wy0]=s2w(W,H); return termZones.filter(z=>z.x1>wx0&&z.x0<wx1&&z.y1>wy0&&z.y0<wy1); }
+function inZone(zs,x,y){ for(const z of zs){ if(x<z.x0||x>z.x1||y<z.y0||y>z.y1) continue; const h=z.h; let ins=false; for(let i=0,j=h.length-1;i<h.length;j=i++){ if(((h[i][1]>y)!==(h[j][1]>y))&&(x<(h[j][0]-h[i][0])*(y-h[i][1])/(h[j][1]-h[i][1])+h[i][0])) ins=!ins; } if(ins) return true; } return false; }
+function termClip(zs){ if(!zs.length) return null; const [wx0,wy1]=s2w(-50,-50),[wx1,wy0]=s2w(W+50,H+50); const p=new Path2D(); p.rect(wx0,-wy1,wx1-wx0,wy1-wy0); for(const z of zs) p.addPath(z.path); return p; }
+function drawZones(zs){ if(!zs.length) return; ctx.save(); ctx.translate(W/2,H/2); ctx.scale(view.s,view.s); ctx.translate(-view.x,view.y);
+  for(const z of zs){ ctx.fillStyle=THEME==='dark'?'#232a27':'#e6e9e7'; ctx.fill(z.path); ctx.strokeStyle=THEME==='dark'?'#3d4844':'#c3cac6'; ctx.lineWidth=1.5/view.s; ctx.stroke(z.path); }
+  ctx.restore(); }
 function drawLabels(){
   if(!BM||view.s<0.3) return;
   const maxC=view.s<0.6?1:view.s<1.1?2:3; const taken=new Set(); const cell=110;
@@ -808,7 +829,9 @@ function render(){
   drawBasemap();
   const hasItin = state.sel>=0;
   // network
+  const zs=visZones(), zclip=termClip(zs);
   ctx.save(); ctx.translate(W/2,H/2); ctx.scale(view.s,view.s); ctx.translate(-view.x,view.y);
+  if(zclip) ctx.clip(zclip,'evenodd');
   ctx.lineJoin='round'; ctx.lineCap='round';
   const hl=state.stopSel&&state.stopSel.routes; const close=view.s>=1.1;
   for(const r of routePaths){ const big=r.cat==='EXPRESSO'||r.cat==='LIGEIRÃO';
@@ -819,7 +842,7 @@ function render(){
   if(hl){
     // dim everything underneath so the selection pops
     ctx.restore(); ctx.save(); ctx.setTransform(DPR,0,0,DPR,0,0); ctx.globalAlpha=THEME==='dark'?0.55:0.5; ctx.fillStyle=BMSTYLE.bg; ctx.fillRect(0,0,W,H); ctx.globalAlpha=1;
-    ctx.translate(W/2,H/2); ctx.scale(view.s,view.s); ctx.translate(-view.x,view.y); ctx.lineJoin='round'; ctx.lineCap='round';
+    ctx.translate(W/2,H/2); ctx.scale(view.s,view.s); ctx.translate(-view.x,view.y); if(zclip) ctx.clip(zclip,'evenodd'); ctx.lineJoin='round'; ctx.lineCap='round';
     const items=hp? [...hp].map(pi=>({p:patPath(pi),c:routeColor(D.pats[pi].route)})) : routePaths.filter(r=>hl.has(r.ri)).map(r=>({p:r.p,c:routeColor(r.ri)}));
     const wd=Math.min(9,Math.max(5,3+view.s*3));
     for(const it of items){ ctx.strokeStyle=THEME==='dark'?'rgba(0,0,0,.7)':'rgba(0,0,0,.35)'; ctx.lineWidth=(wd+5)/view.s; ctx.stroke(it.p); }
@@ -831,6 +854,7 @@ function render(){
     ctx.translate(W/2,H/2); ctx.scale(view.s,view.s); ctx.translate(-view.x,view.y);
   }
   ctx.globalAlpha=1; ctx.restore();
+  drawZones(zs);
   drawLabels();
   drawItin();                 // trip route under the stop boxes
   drawPlaces();               // places under the stop boxes
@@ -858,7 +882,7 @@ function render(){
         const ws=show.map(e=>ctx.measureText(D.routes[e.ri][0]).width+18); if(more) ws.push(ctx.measureText('+'+more).width+8);
         const tot=ws.reduce((a,b)=>a+b,0)+2*(ws.length-1); let x=px-tot/2; const bh=16, y=py-bh/2;
         const bx=[x-2,y-2,x+tot+2,y+bh+2]; const sel=state.stopSel&&state.stopSel.stops.includes(i);
-        if(hit(bx)&&!sel){ ctx.fillStyle=routeColor(rs[0].ri); ctx.beginPath(); ctx.arc(px,py,3,0,7); ctx.fill(); continue; }
+        if(hit(bx)&&!sel){ const gg=searchIdx[stopGroup[i]]; if(!(gg.term&&view.s>=ZONE_S)){ ctx.fillStyle=routeColor(rs[0].ri); ctx.beginPath(); ctx.arc(px,py,3,0,7); ctx.fill(); } continue; }
         boxes.push(bx);
         if(sel&&!(state.stopSel&&state.stopSel.pats)){ ctx.strokeStyle=MS.ink; ctx.lineWidth=2; rr_(x-3,y-3,tot+6,bh+6,6); ctx.stroke(); }
         drawBoxes(i,show,more,px,py,y,ws,sel);
@@ -874,7 +898,9 @@ function render(){
       // terminal / station names, placed in a free spot around the centre
       for(const g of searchIdx){ if(g.stops.length<2||!(g.term||g.tube))continue; const [px,py]=w2s(g.x,g.y); if(px<-200||px>W+50||py<-30||py>H+30)continue;
         ctx.globalAlpha=(hlStops&&!g.stops.some(s=>hlStops.has(s)))?FADE:1;
-        ctx.font='700 13px Inter,sans-serif'; const w=ctx.measureText(g.name).width; for(const dy of [5,-22,30,-46,54]){ if(put(g.name,px-w/2,py+dy,'700 13px Inter,sans-serif',MS.ink)) break; } }
+        ctx.font='700 13px Inter,sans-serif'; const w=ctx.measureText(g.name).width; const z=termZones&&view.s>=ZONE_S&&termZones.find(z=>z.g===g);
+        const dys=[5,-22,30,-46,54]; if(z){ let t=Infinity,bt=-Infinity; for(const [hx,hy] of z.h){ const sy=w2s(hx,hy)[1]; t=Math.min(t,sy); bt=Math.max(bt,sy); } dys.push(t-8-py, bt+16-py); }   // terminal area: also just above or below it
+        for(const dy of dys){ if(put(g.name,px-w/2,py+dy,'700 13px Inter,sans-serif',MS.ink)) break; } }
       ctx.globalAlpha=1;
       // names: terminals/stations once at the centre, street stops once per stop pair, placed under the boxes
       for(const i of vis){ const gi=stopGroup[i], g=searchIdx[gi]; if(g.stops.length>1&&(g.term||g.tube))continue; if(doneGroup.has(gi))continue;
