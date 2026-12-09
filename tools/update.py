@@ -80,7 +80,13 @@ def main():
         shutil.copyfileobj(s, o)
     run(os.path.join(TOOLS, "rmc_addr.py"), os.path.join(tmp, "rmc_addr.txt"), out)      # streets of the metropolitan cities
     d = json.load(open(out, encoding="utf-8"))
-    d["addr"]["pois"] = []                                   # places live in places.json
+    d["addr"]["pois"] = []
+    try:                                   # which direction is IDA / VOLTA in the live feed (tools/sentido.py)
+        sent = json.load(open(os.path.join(TOOLS, "data", "sentido.json"), encoding="utf-8"))
+        keys = {d["routes"][P[0]][0] + "|" + P[1] + "|" + d["stops"]["n"][P[2][0]] for P in d["pats"]}
+        d["sent"] = {k: v for k, v in sent.items() if k in keys}
+    except FileNotFoundError:
+        pass                                   # places live in places.json
     for r in d["routes"]:
         r[1] = re.sub(r"/v\. ", "/V. ", r[1])
     json.dump(d, open(out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
