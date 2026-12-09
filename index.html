@@ -237,6 +237,14 @@ button{ -webkit-tap-highlight-color:transparent }
 .alertBox>span{flex:1;min-width:0}.alertBox small{display:block;margin-top:3px;color:var(--muted);font-size:11.5px}
 .alertBox .ib{flex:none;width:28px;height:28px;margin:-3px -2px 0 0}
 .alertBox.soon{background:color-mix(in srgb,#e8a33d 20%,transparent)}.alertBox.now{background:color-mix(in srgb,#e5484d 20%,transparent);animation:lvp 1.6s ease-out infinite}
+.busCard{position:fixed;z-index:25;min-width:220px;max-width:280px;padding:10px 12px 11px;border-radius:14px;background:var(--panel,#fff);color:var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.28);font-size:12.5px;line-height:1.4;transform:translate(-50%,calc(-100% - 22px));pointer-events:auto}
+.busCard[hidden]{display:none}
+.busCard .bh{display:flex;align-items:flex-start;gap:7px;font-weight:700;font-size:13.5px;margin-bottom:4px;padding-right:22px}
+.busCard .mine{display:inline-block;white-space:nowrap;margin:0 0 4px!important;font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#fff;background:var(--accent);border-radius:20px;padding:1px 7px;margin-left:auto}
+.busCard .bx{position:absolute;top:6px;right:6px;width:24px;height:24px;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:14px;cursor:pointer}
+.busCard small{display:block;color:var(--muted);margin-top:3px;font-size:11.5px}
+.busCard .lv{font-size:12.5px}
+.busCard:after{content:'';position:absolute;left:50%;bottom:-6px;width:12px;height:12px;background:inherit;transform:translateX(-50%) rotate(45deg);box-shadow:3px 3px 6px rgba(0,0,0,.12)}
 </style>
 </head>
 <body>
@@ -244,6 +252,7 @@ button{ -webkit-tap-highlight-color:transparent }
 <div id="zoom"><div class="zgrp"><button id="zin" aria-label="Zoom in"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button><button id="zout" aria-label="Zoom out"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg></button></div><button id="locBtn" class="zsolo" aria-label="My location" title="My location"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M20.6 3.4 3.9 10.2c-.9.4-.8 1.6.1 1.9l6.6 1.9 1.9 6.6c.3.9 1.5 1 1.9.1l6.8-16.7c.3-.7-.4-1.4-1.1-1.1z"/></svg></button></div>
 <div id="meDot"><span class="ring"></span><span class="core"></span></div>
 <div class="toast" id="toast"></div>
+<div class="busCard" id="busCard" hidden></div>
 <div id="loading"><div class="logo"><span class="lb"></span><span class="lr"></span></div><div class="lt">Rota Curitiba</div><div class="bar"><span></span></div><div id="loadmsg">Loading the bus network…</div></div>
 
 <div class="panel" id="panel">
@@ -273,7 +282,7 @@ button{ -webkit-tap-highlight-color:transparent }
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.1";
+const APP_VERSION="2026-12-09.2";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -315,6 +324,7 @@ const PT={
  ' · the transfer is outside a terminal, so it costs a new fare unless it is an URBS temporal-integration point (URBS card only)':' · a baldeação é fora de terminal: paga nova tarifa, a menos que seja um ponto de integração temporal da URBS (só com cartão URBS)',
  ' · transfers are outside a terminal, so each costs a new fare unless it is an URBS temporal-integration point (URBS card only)':' · as baldeações são fora de terminal: cada uma paga nova tarifa, a menos que seja um ponto de integração temporal da URBS (só com cartão URBS)',
  'Restaurant':'Restaurante','Fast food':'Lanchonete','Café':'Café','Bar':'Bar','Bakery':'Padaria','Supermarket':'Supermercado','Market':'Mercado','Shopping mall':'Shopping','Shop':'Loja','Pharmacy':'Farmácia','Hospital':'Hospital','Clinic':'Clínica','School':'Escola','University':'Universidade','Bank':'Banco','Gas station':'Posto de gasolina','Place of worship':'Templo / igreja','Library':'Biblioteca','Culture':'Cultura','Museum':'Museu','Sight':'Ponto turístico','Hotel':'Hotel','Park':'Parque','Sports':'Esportes','Gym':'Academia','Public service':'Serviço público','Bikes':'Bicicletas','Pets':'Pets','Beauty':'Beleza','Cars':'Carros','Office':'Escritório','Service':'Serviço','Place':'Lugar',
+ 'At {s} now':'Em {s} agora','At {s} in {m} min ({t})':'Em {s} em {m} min ({t})','Running late':'Atrasado','Running early':'Adiantado','Next timing point: {p}':'Próximo ponto de controle: {p}','Bus {v} · GPS at {t}':'Ônibus {v} · GPS às {t}','Your bus':'Seu ônibus',
  'Remind me when to leave':'Avisar a hora de sair','Leave now':'Sair agora','Leave at <b>{t}</b> · in {m} min':'Saia às <b>{t}</b> · em {m} min','You’ll get a notification, even with the screen locked.':'Você vai receber uma notificação, mesmo com a tela bloqueada.','Keep this page open to be alerted.':'Deixe esta página aberta para ser avisado.','Cancel the alert':'Cancelar o alerta',
  'For an alert with the screen locked, add Rota Curitiba to your Home Screen (Share → Add to Home Screen), open it from there and set the alert again.':'Para receber o alerta com a tela bloqueada, adicione o Rota Curitiba à Tela de Início (Compartilhar → Adicionar à Tela de Início), abra por lá e ative o alerta de novo.',
  'Notifications are off, so keep this page open to be alerted.':'As notificações estão desativadas; deixe esta página aberta para ser avisado.','Couldn’t set up notifications, so keep this page open to be alerted.':'Não foi possível ativar as notificações; deixe esta página aberta para ser avisado.',
@@ -1207,8 +1217,9 @@ function snapToShape(ri, pts){
   for(let k=1;k<chain.length;k++){ const a=chain[k-1], b=chain[k]; for(let i=a.i+1;i<=b.i;i++) out.push(sh[i]); out.push([b.px,b.py]); }
   return out;
 }
+function panelPad(){ const wide=innerWidth>=760; let padB=wide?20:Math.min(innerHeight*0.62,460); if(!wide){ const pn=$('panel'); if(pn){ const t=pn.getBoundingClientRect().top; if(t>0&&t<innerHeight) padB=Math.max(padB,innerHeight-t+12); } } return {padL:wide?400:20,padB}; }
 function fitTo(pts){ if(!pts.length)return; const from={s:view.s}; let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; for(const [x,y] of pts){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
-  const wide=innerWidth>=760; const padL=wide?400:20, padB=wide?20:Math.min(innerHeight*0.62,460), padT=40, padR=60;
+  const {padL,padB}=panelPad(), padT=40, padR=60;
   const sw=Math.max(W-padL-padR,80), sh=Math.max(H-padT-padB,80);
   view.s=Math.min(sw/Math.max(x1-x0,200), sh/Math.max(y1-y0,200), 2.5);
   const cx=(x0+x1)/2, cy=(y0+y1)/2; // centre of the box in the visible region
@@ -1241,6 +1252,8 @@ function tap(px,py){
   if(!D) return;
   const [x,y]=s2w(px,py);
   if(state.picking){ const which=state.picking; setPicking(null); if(which==='me'){ setMeManual(x,y); return; } setPoint(which,{x,y,label:placeLabel(x,y)}); return; }
+  for(const h of liveHits){ if(Math.abs(px-h.px)<=h.w/2+6&&Math.abs(py-h.py)<=h.h/2+6){ openBusCard(h.id); return; } }
+  if(busCardId) closeBusCard();
   // stop hit
   if(view.s>0.9){ for(let k=boxHits.length-1;k>=0;k--){ const b=boxHits[k]; if(px>=b.x0-2&&px<=b.x1+2&&py>=b.y0-2&&py<=b.y1+2){
       if(b.grp){ openStop(b.s,true); } else if(b.more){ state.expanded=b.s; openStop(b.s); } else { openStop(b.s,false,b.ri,b.e.pats); } return; } } }
@@ -1466,7 +1479,7 @@ function legsHTML(it){
       const mids=[]; segs.forEach((sg,k)=>{ const Q=D.pats[sg.p]; for(let pos=sg.fromPos+1;pos<=sg.toPos;pos++){ const s=Q.stops[pos]; if(sg===last&&pos===sg.toPos) continue;
           if(mids.length&&SNAME[mids[mids.length-1].s]===SNAME[s]) continue; mids.push({s,t:tripTime(Q,sg.day,sg.trip,pos)}); } });
       const n=mids.length+1, dur=Math.round((last.arr-l.dep)/60);
-      const others=nextTrips(P,l.day,l.fromPos,l.dep+60,3).map(fmt).join(', ');
+      const others=nextTrips(P,l.day,l.fromPos,tripTime(P,l.day,l.trip,l.fromPos)+60,3).map(fmt).join(', ');   // in the trip's own clock (after midnight = 24:xx)
       const open=state.openLegs&&state.openLegs.has(i);
       h+=`<div class="leg"><div class="t">${fmt(l.dep)}</div><div class="bar" style="--c:${r[2]}"></div><div class="d"><b>${esc(SNAME[P.stops[l.fromPos]])}</b><small>${lineChip(P.route)} ${esc(r[1])} → ${esc(PL.head)}</small>${ACC&&r[5]?`<small>♿ ${tr(r[5]==='R'?'Electric ramp on this line':r[5]==='E'?'Wheelchair lift on this line':'Lift or electric ramp on this line')}</small>`:''}${l.wait>60?`<small>${tr('Wait {n} min',{n:Math.round(l.wait/60)})}${others?tr(' · next buses {x}',{x:others}):''}</small>`:(others?`<small>${tr('Next buses {x}',{x:others})}</small>`:'')}
         <small class="lvrow" data-live="${i}">${live.ok?liveText(i):''}</small><button class="stopsBtn" data-k="${i}">${open?'▾':'▸'} ${tr(n>1?'{n} stops · {m} min':'{n} stop · {m} min',{n,m:dur})}</button></div></div>`;
@@ -1504,10 +1517,12 @@ async function liveTick(){ live.timer=null; const key=live.key; if(!key) return;
       else if(Math.hypot(b.x-x,b.y-y)>3){ const c=busPos(b,now); b.fx=c[0]; b.fy=c[1]; if(Math.hypot(x-b.x,y-b.y)>15) b.ang=Math.atan2(y-b.y,x-b.x); b.x=x; b.y=y; b.t0=now; }
       Object.assign(b,{line,dthr,st,sent,dest,dtime}); }
     for(const id of [...live.buses.keys()]) if(!seen.has(id)) live.buses.delete(id);
-    liveMatch(); liveDOM(); alertLive(); draw();
+    liveMatch(); liveDOM(); alertLive(); liveReveal(); if(busCardId) busCardFill(); draw();
   }catch(e){ if(key===live.key){ live.fails++; if(live.fails>=3&&live.ok){ live.ok=false; live.legs.clear(); liveDOM(); draw(); } } }
   finally{ live.busy=false; if(live.key===key&&liveCtx()) live.timer=setTimeout(liveTick, live.ok&&!live.warm?8000:15000); } }
 function busPos(b,now){ const k=b.t0?Math.min(1,(now-b.t0)/2500):1; if(k<1) draw(); const e=k<1?ease(k):1; return [b.fx+(b.x-b.fx)*e, b.fy+(b.y-b.fy)*e]; }
+const wrapD=x=>((x+43200)%86400+86400)%86400-43200;      // time difference, folded into ±12 h
+function nowFor(ref){ let n=nowSP().sec; if(ref!=null&&ref-n>43200) n+=86400; return n; }   // after midnight, trips are stored as 24:xx
 function gpsAge(dthr,n){ const m=/^(\d\d):(\d\d)/.exec(dthr||''); if(!m) return 0; return ((n-(+m[1]*3600+ +m[2]*60))%86400+86400)%86400; }
 // where a point lies along a pattern's stops (fractional stop position), searching positions a..b
 function projStops(P,x,y,a,b){ let best=null; for(let i=a;i<b;i++){ const s0=P.stops[i], s1=P.stops[i+1]; const ax=SX[s0],ay=SY[s0],dx=SX[s1]-ax,dy=SY[s1]-ay, L2=dx*dx+dy*dy;
@@ -1532,36 +1547,37 @@ function liveCands(pi,pos,day,n,col,maxF=Infinity){ const P=D.pats[pi], code=D.r
     const pr=pos>0?projStops(P,b.x,b.y,0,pos):{f:0,d:whole.d}; if(!pr||pr.d>130) continue;
     if(col&&!b.rel) b.rel={col,txt:code,mine:false};
     // which scheduled trip is this bus running? the one due here closest to now (URBS status breaks ties)
-    let bj=-1,bc=1e9,bd=0; for(let j=0;j<T.st.length;j++){ const d=n-tAt(P,day,j,pr.f); if(Math.abs(d)>25*60) continue; const c=Math.abs(d)+(b.st==='late'&&d<0?400:0)+(b.st==='early'&&d>0?400:0)+(b.st==='ok'&&Math.abs(d)>240?300:0); if(c<bc){bc=c;bj=j;bd=d;} }
+    let bj=-1,bc=1e9,bd=0; for(let j=0;j<T.st.length;j++){ const d=wrapD(n-tAt(P,day,j,pr.f)); if(Math.abs(d)>25*60) continue; const c=Math.abs(d)+(b.st==='late'&&d<0?400:0)+(b.st==='early'&&d>0?400:0)+(b.st==='ok'&&Math.abs(d)>240?300:0); if(c<bc){bc=c;bj=j;bd=d;} }
     if(bj<0) continue;
     if(pr.f<0.05&&bd<0) bd=0;            // parked at the start of the line: waiting to leave on time, not early
-    out.push({b,eta:Math.max(n,tripTime(P,day,bj,pos)+bd),delay:bd,trip:bj}); }
+    const eta=tripTime(P,day,bj,pos)+bd; out.push({b,eta:n+Math.max(0,wrapD(eta-n)),delay:bd,trip:bj}); }
   return out; }
-function liveMatch(){ live.legs.clear(); live.oth=live.oth||new Map(); const c=liveCtx(); live.tgt=c?(c.kind==='itin'?c.it:c.S):null; for(const b of live.buses.values()) b.rel=null; if(!c) return; const n=nowSP().sec;
+function liveMatch(){ live.legs.clear(); live.oth=live.oth||new Map(); const c=liveCtx(); live.tgt=c?(c.kind==='itin'?c.it:c.S):null; for(const b of live.buses.values()) b.rel=null; if(!c) return; const n=nowFor(c.kind==='itin'?c.it.start:c.S.t0);
   if(c.kind==='stop'){ c.S.deps.forEach((d,k)=>{ const cs=liveCands(d.pi,d.pos,d.day,n,null); const m=cs.find(x=>x.trip===d.j); if(m){ live.legs.set('d'+k,m); if(!m.b.rel) m.b.rel={col:routeColor(d.P.route),txt:D.routes[d.P.route][0],mine:false}; } }); return; }
   c.it.legs.forEach((l,li)=>{ if(l.type!=='ride'||l.cont) return; let best=null;
     for(const x of liveCands(l.p,l.fromPos,l.day,n,routeColor(D.pats[l.p].route),l.toPos)){ x.mine=x.trip===l.trip; if(!best||(x.mine&&!best.mine)||(x.mine===best.mine&&x.eta<best.eta)) best=x; }
     if(best){ live.legs.set(li,best); if(best.mine&&best.b.rel) best.b.rel.mine=true; } });
 }
-function liveText(li){ const c=live.legs.get(li); if(!c) return ''; const n=nowSP().sec, l=state.itins[state.sel].legs[li];
+function liveText(li){ const c=live.legs.get(li); if(!c) return ''; const n=nowFor(c.eta), l=state.itins[state.sel].legs[li];
   const mins=Math.max(0,Math.round((c.eta-n)/60)), when=mins<=0?tr('arriving now'):tr('in {m} min ({t})',{m:mins,t:fmt(c.eta)});
   const dm=Math.round(c.delay/60), st=delayTxt(dm), cls=Math.abs(dm)<=1?'':dm>0?' late':' early';
   if(c.mine) return `<span class="lv${cls}"><i></i>${tr('Live · your bus {w} · {st}',{w:when,st})}</span>`;
-  if(c.eta<l.dep-60) return `<span class="lv${cls}"><i></i>${tr('Live · an earlier bus {w}',{w:when})}</span>`;
+  if(wrapD(c.eta-l.dep)<-60) return `<span class="lv${cls}"><i></i>${tr('Live · an earlier bus {w}',{w:when})}</span>`;
   return `<span class="lv${cls}"><i></i>${tr('Live · next tracked bus {w} · {st}',{w:when,st})}</span>`; }
 function delayTxt(dm){ return Math.abs(dm)<=1?tr('on time'):dm>0?tr('{m} min late',{m:dm}):tr('{m} min early',{m:-dm}); }
-function liveDep(k){ const c=live.legs.get('d'+k); if(!c||!live.ok) return ''; const n=nowSP().sec, m=Math.max(0,Math.round((c.eta-n)/60)), dm=Math.round(c.delay/60);
+function liveDep(k){ const c=live.legs.get('d'+k); if(!c||!live.ok) return ''; const n=nowFor(c.eta), m=Math.max(0,Math.round((c.eta-n)/60)), dm=Math.round(c.delay/60);
   return `<span class="lv${Math.abs(dm)<=1?'':dm>0?' late':' early'}"><i></i>${m<=0?tr('now'):m+' min'}</span><small class="lvd">${delayTxt(dm)}</small>`; }
 function liveDOM(){ const b=$('body'); if(!b) return; b.querySelectorAll('[data-live]').forEach(el=>{ el.innerHTML=live.ok?liveText(+el.dataset.live):''; });
   b.querySelectorAll('[data-dep]').forEach(el=>{ const h=liveDep(+el.dataset.dep); el.innerHTML=h||el.dataset.sched; el.classList.toggle('islive',!!h); });
   const p=$('lvp'); if(p) p.hidden=!(live.ok&&live.key); }
-function drawLive(top){ if(!live.key||!live.ok) return; const now=performance.now();
+const liveHits=[];
+function drawLive(top){ if(!top) liveHits.length=0; if(!live.key||!live.ok){ if(top) busCardPos(); return; } const now=performance.now();
   ctx.font='700 10px Inter,sans-serif'; ctx.textBaseline='middle';
   const list=[...live.buses.values()].filter(b=>b.rel&&!!b.rel.mine===!!top).sort((a,b)=>(a.rel.mine?1:0)-(b.rel.mine?1:0));
   const placed=[];
   for(const b of list.reverse()){ const [x,y]=busPos(b,now); const [px,py]=w2s(x,y); if(px<-30||px>W+30||py<-30||py>H+30) continue;
     const r=b.rel, w=Math.max(30,ctx.measureText(r.txt).width+22), h=18;
-    if(!r.mine&&placed.some(q=>Math.abs(q[0]-px)<w*0.8&&Math.abs(q[1]-py)<h*0.9)) continue; placed.push([px,py]);
+    if(!r.mine&&placed.some(q=>Math.abs(q[0]-px)<w*0.8&&Math.abs(q[1]-py)<h*0.9)) continue; placed.push([px,py]); liveHits.push({px,py,w,h,id:b.id});
     if(r.mine){ const ph=(now%1600)/1600; draw(); ctx.globalAlpha=0.45*(1-ph); ctx.fillStyle=r.col; ctx.beginPath(); ctx.arc(px,py,12+ph*16,0,7); ctx.fill(); ctx.globalAlpha=1; }
     // heading notch
     if(b.ang!=null){ const a=-b.ang, cx=px+Math.cos(a)*(w/2+3), cy=py+Math.sin(a)*(h/2+3); ctx.fillStyle=MS.ink; ctx.beginPath(); ctx.moveTo(cx+Math.cos(a)*5,cy+Math.sin(a)*5); ctx.lineTo(cx+Math.cos(a+2.3)*5,cy+Math.sin(a+2.3)*5); ctx.lineTo(cx+Math.cos(a-2.3)*5,cy+Math.sin(a-2.3)*5); ctx.closePath(); ctx.fill(); }
@@ -1570,7 +1586,7 @@ function drawLive(top){ if(!live.key||!live.ok) return; const now=performance.no
     // little bus glyph + line number
     const gx=px-w/2+5, gy=py-4; ctx.fillStyle='#fff'; rr_(gx,gy,8,8,2); ctx.fill(); ctx.fillStyle=r.col; ctx.fillRect(gx+1.5,gy+1.5,5,2.5);
     ctx.fillStyle='#fff'; ctx.fillText(r.txt,gx+11,py+0.5); }
-  ctx.textBaseline='alphabetic'; }
+  ctx.textBaseline='alphabetic'; if(top) busCardPos(); }
 
 /* ================= leave alerts =================
    Cautious on purpose: the bus time is the EARLIER of the timetable and the live estimate (a late bus never
@@ -1578,7 +1594,7 @@ function drawLive(top){ if(!live.key||!live.ok) return; const now=performance.no
 const ALERT_SOON=5*60, WALK_PAD=1.25, ALERT_BUFFER=120;
 let alertSt=null; try{ alertSt=JSON.parse(localStorage.getItem('rc-alert')||'null'); if(alertSt&&alertSt.leave<Date.now()-20*60e3) alertSt=null; }catch(e){}
 function saveAlert(){ try{ alertSt?localStorage.setItem('rc-alert',JSON.stringify(alertSt)):localStorage.removeItem('rc-alert'); }catch(e){} }
-const epochAt=sec=>Date.now()+(sec-nowSP().sec)*1000;
+const epochAt=sec=>{ let d=sec-nowSP().sec; if(d>43200) d-=86400; if(d<-43200) d+=86400; return Date.now()+d*1000; };
 const fmtDown=sec=>fmt(Math.floor(sec/60)*60);   // leave times are rounded down, never up
 function leavePlan(it){ const li=it.legs.findIndex(l=>l.type==='ride'); if(li<0) return null; const l=it.legs[li], P=D.pats[l.p];
   let walk=0; for(let i=0;i<li;i++){ const w=it.legs[i]; if(w.type==='walk') walk+=w.dur+(w.xfer?MIN_XFER:0); }
@@ -1629,6 +1645,30 @@ function alertTick(){ clearTimeout(alertTick._t); if(!alertSt) return; const now
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) alertTick(); });
 setTimeout(alertTick,2000);
 
+/* ---- tapping a live bus: what it is, how late, when it reaches your stop ---- */
+let busCardId=null;
+function openBusCard(id){ busCardId=id; busCardFill(); busCardPos(); }
+function closeBusCard(){ busCardId=null; const el=$('busCard'); if(el) el.hidden=true; }
+function busCardFill(){ const el=$('busCard'); if(!el) return; const b=busCardId&&live.buses.get(busCardId); if(!b||!b.rel){ closeBusCard(); return; }
+  const ri=D.routes.findIndex(r=>r[0]===b.line), r=D.routes[ri]; let leg=null, li=-1; for(const [k,c] of live.legs) if(c.b===b){ leg=c; li=k; break; }
+  let lines='';
+  if(leg){ const n=nowFor(leg.eta); const dm=Math.round(leg.delay/60), mins=Math.max(0,Math.round((leg.eta-n)/60));
+    const stop=typeof li==='number'&&state.sel>=0&&state.itins[state.sel]?SNAME[D.pats[state.itins[state.sel].legs[li].p].stops[state.itins[state.sel].legs[li].fromPos]]:(state.stopSel?SNAME[state.stopSel.stops[0]]:'');
+    lines+=`<div class="lv${Math.abs(dm)<=1?'':dm>0?' late':' early'}"><i></i>${delayTxt(dm)}</div>`;
+    if(stop) lines+=`<div>${tr(mins<=0?'At {s} now':'At {s} in {m} min ({t})',{s:esc(stop),m:mins,t:fmt(leg.eta)})}</div>`; }
+  else if(b.st) lines+=`<div class="lv${b.st==='late'?' late':b.st==='early'?' early':''}"><i></i>${tr(b.st==='late'?'Running late':b.st==='early'?'Running early':'on time')}</div>`;
+  if(b.dest) lines+=`<small>${tr('Next timing point: {p}',{p:esc(b.dest.replace(/\b\w/g,c=>c).toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase()))})}${b.dtime?' · '+esc(b.dtime):''}</small>`;
+  lines+=`<small>${tr('Bus {v} · GPS at {t}',{v:esc(b.id),t:esc(b.dthr||'?')})}</small>`;
+  el.innerHTML=`<button class="bx" id="bcX" aria-label="Close">✕</button><div class="bh">${ri>=0?lineChip(ri):''}<span>${ri>=0?esc(r[1]):esc(b.line)}</span></div>${b.rel.mine?`<span class="mine">${tr('Your bus')}</span>`:''}${lines}`;
+  el.hidden=false; $('bcX').onclick=e=>{ e.stopPropagation(); closeBusCard(); }; }
+function busCardPos(){ const el=$('busCard'); if(!el||el.hidden||!busCardId) return; const b=live.buses.get(busCardId); if(!b){ closeBusCard(); return; }
+  const [x,y]=busPos(b,performance.now()); const [px,py]=w2s(x,y); const rc=cv.getBoundingClientRect();
+  el.style.left=Math.max(130,Math.min(innerWidth-130,rc.left+px))+'px'; el.style.top=(rc.top+py)+'px'; }
+// show your bus on the map as soon as it is found (once per trip)
+function liveReveal(){ const it=liveItin(); if(!it||live.revealed===it) return; for(const [li,c] of live.legs){ if(!c.mine) continue;
+    live.revealed=it; const l=it.legs[li], st=D.pats[l.p].stops[l.fromPos], pts=[[c.b.x,c.b.y],markerPos(st)]; if(state.from) pts.push([state.from.x,state.from.y]);
+    const [px,py]=w2s(c.b.x,c.b.y); const {padL,padB}=panelPad();   // the part of the map not under the panel
+    if(px<padL+30||px>W-60||py<40||py>H-padB-30) fitTo(pts); return; } }
 /* ------- stop board ------- */
 function openStop(s,all,only,pats){
   const name=SNAME[s]; const g=searchIdx[stopGroup[s]]; const stops=g.stops;
