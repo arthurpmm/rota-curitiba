@@ -286,7 +286,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.13";
+const APP_VERSION="2026-12-09.14";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -723,9 +723,9 @@ const laneBucket=()=>Math.round(Math.log(view.s)/Math.log(1.3));
 let patsByRoute=null;
 function routePats(ri){ if(!patsByRoute){ patsByRoute=new Map(); D.pats.forEach((P,pi)=>{ if(!patsByRoute.has(P.route)) patsByRoute.set(P.route,[]); patsByRoute.get(P.route).push(pi); }); } return patsByRoute.get(ri)||[]; }
 // cut `t` metres off both ends of a polyline (short pieces keep their middle)
-function trimEnds(pts,t){ if(!t||pts.length<2) return pts; let L=0; for(let i=1;i<pts.length;i++) L+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
-  t=Math.min(t,L*0.3); if(t<=0) return pts; const at=d=>{ let acc=0; for(let i=1;i<pts.length;i++){ const l=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]); if(acc+l>=d){ const f=(d-acc)/(l||1); return [i,[pts[i-1][0]+(pts[i][0]-pts[i-1][0])*f,pts[i-1][1]+(pts[i][1]-pts[i-1][1])*f]]; } acc+=l; } return [pts.length-1,pts[pts.length-1]]; };
-  const [i0,p0]=at(t), [i1,p1]=at(L-t); return [p0,...pts.slice(i0,i1),p1]; }
+function trimEnds(pts,t,t2=t){ if((!t&&!t2)||pts.length<2) return pts; let L=0; for(let i=1;i<pts.length;i++) L+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
+  t=Math.min(t,L*0.3); t2=Math.min(t2,L*0.3); if(t<=0&&t2<=0) return pts; const at=d=>{ let acc=0; for(let i=1;i<pts.length;i++){ const l=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]); if(acc+l>=d){ const f=(d-acc)/(l||1); return [i,[pts[i-1][0]+(pts[i][0]-pts[i-1][0])*f,pts[i-1][1]+(pts[i][1]-pts[i-1][1])*f]]; } acc+=l; } return [pts.length-1,pts[pts.length-1]]; };
+  const [i0,p0]=t>0?at(t):[1,pts[0]], [i1,p1]=t2>0?at(L-t2):[pts.length-1,pts[pts.length-1]]; return [p0,...pts.slice(i0,i1),p1]; }
 // one Path2D per item; each of its patterns becomes one continuous line, so a lane change is a short diagonal, not a step
 // per line (or set of patterns): its streets and the places where one street leads into the next (zoom-independent)
 const _topo=new Map();
@@ -738,7 +738,10 @@ function patTopo(key,pats){ let t=_topo.get(key); if(t) return t; const ch=new S
 // one Path2D per item: its streets moved into their lane and trimmed, plus short diagonal links between them
 function lanePaths(items,offOf,trimW){
   return items.map((it,j)=>{ const p=new Path2D(), T=patTopo(it.tk,it.pats), segs=new Map(), full=new Map();
-    for(const k of T.chains){ const o=offsetLine(CH[k],offOf(j,k)), pts=trimEnds(o,trimW); full.set(k,o); segs.set(k,pts); p.moveTo(pts[0][0],-pts[0][1]); for(let i=1;i<pts.length;i++) p.lineTo(pts[i][0],-pts[i][1]); }
+    /* only ends that lead on into another street of this line are pulled back for the bend; an end where the line stops or
+       leaves the bundle runs right to the junction, so it leaves no hole */
+    const linked=T.lend||(T.lend=(()=>{ const m=new Set(); for(let i=0;i<T.links.length;i+=2){ const r1=T.links[i], r2=T.links[i+1]; m.add((Math.abs(r1)-1)*2+(r1>0?1:0)); m.add((Math.abs(r2)-1)*2+(r2>0?0:1)); } return m; })());
+    for(const k of T.chains){ const o=offsetLine(CH[k],offOf(j,k)), pts=trimEnds(o,linked.has(k*2)?trimW:0,linked.has(k*2+1)?trimW:0); full.set(k,o); segs.set(k,pts); p.moveTo(pts[0][0],-pts[0][1]); for(let i=1;i<pts.length;i++) p.lineTo(pts[i][0],-pts[i][1]); }
     if(trimW) for(let i=0;i<T.links.length;i+=2){ const r1=T.links[i], r2=T.links[i+1], k1=Math.abs(r1)-1, k2=Math.abs(r2)-1; const a=segs.get(k1), b=segs.get(k2); if(!a||!b) continue;
       const e=r1>0?a[a.length-1]:a[0], st=r2>0?b[0]:b[b.length-1];
       // bend through the junction: the control point is where the two lanes would meet
