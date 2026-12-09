@@ -11,16 +11,20 @@ feed while someone is using the app, remembers the latest position of each bus, 
 with only the buses of those lines (a few KB). After 10 minutes without requests it disconnects,
 so it uses nothing when nobody is looking. `GET /status` shows whether it is connected.
 
+It also sends **leave alerts**: the app posts a Web Push subscription and the moments to notify
+(`POST /alert`, `DELETE /alert?id=`), and a second Durable Object sends the notifications at those
+times. Its VAPID key is created on first use (`GET /vapid`). Only real push services are accepted.
+
 ## Deploy (free Cloudflare account)
 
 1. Cloudflare dashboard → **Workers & Pages** → **Create** → **Import a repository**.
 2. Connect GitHub and pick **rota-curitiba**.
 3. Set **Path / root directory** to `relay`, leave the build command empty and the deploy
    command `npx wrangler deploy`, then **Deploy**.
-4. Copy the address it gets (like `https://rota-curitiba-live.<you>.workers.dev`).
+4. Copy the address it gets (like `https://rota-curitiba.<you>.workers.dev`).
 
 To try it before it is built into the site, open
-`https://arthurpmm.github.io/rota-curitiba/?live=https://rota-curitiba-live.<you>.workers.dev`
+`https://arthurpmm.github.io/rota-curitiba/?live=https://rota-curitiba.<you>.workers.dev`
 (the phone remembers it; `?live=` with nothing after it forgets it).
 
 ## Notes

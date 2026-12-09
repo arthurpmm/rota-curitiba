@@ -48,6 +48,15 @@ for l in sorted(LIN, key=lambda l: l["COD"]):
     rindex[l["COD"]] = len(routes)
     routes.append([l["COD"], title(l["NOME"]), col, cat, ink])
 
+# ---- step-free boarding per line: "E" lift (elevador), "R" electric ramp, "ER" both, "" unknown
+_ad = collections.defaultdict(set)
+for t in TAB:
+    a = (t.get("ADAPT") or "").upper()
+    if "ELEV" in a: _ad[t["COD"]].add("E")
+    elif "RAMPA" in a: _ad[t["COD"]].add("R")
+for r in routes:
+    r.append("".join(sorted(_ad.get(r[0], ()))))
+
 # ---- stops
 stops, sidx = {"n": [], "la": [], "lo": []}, {}
 SX, SY = [], []

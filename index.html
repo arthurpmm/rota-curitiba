@@ -6,6 +6,12 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Rota Curitiba – bus trip planner</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rota Curitiba">
+<meta name="theme-color" content="#0b7a4b">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -111,6 +117,7 @@ button,input,select{font:inherit;color:inherit}
 .btn.mini{padding:4px 9px;font-size:12px;border-radius:8px;font-weight:600}
 .dep .w{font-variant-numeric:tabular-nums;font-weight:600}
 .dep .in{color:var(--muted);font-size:12px;width:52px;text-align:right}
+.dep .in.islive{width:auto;min-width:52px;display:flex;flex-direction:column;align-items:flex-end;gap:1px}.dep .in .lvd{font-size:10.5px;color:var(--muted);white-space:nowrap}
 .stophead{padding:10px 14px 6px}
 .stophead h3{margin:0 0 2px;font-size:15px}
 .stophead .row{margin-top:8px}
@@ -216,12 +223,20 @@ button{ -webkit-tap-highlight-color:transparent }
 @keyframes load{ from{ transform:translateX(-100%) } to{ transform:translateX(260%) } }
 @media (prefers-reduced-motion:reduce){ *{ animation:none !important; transition:none !important } }
 .lvrow{display:block;margin-top:3px}
+.ib.lang{font-size:11.5px;font-weight:800;letter-spacing:.04em}
+.pchip.acc{border-style:dashed}.pchip.acc.on{border-style:solid}
+.fare{margin-top:10px;padding:9px 11px;border-radius:10px;background:var(--hover);font-size:12px;line-height:1.45;color:var(--muted)}
 .lv{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--accent);font-size:12px}
 .lv i,.lvpill i{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none;animation:lvp 1.6s ease-out infinite}
 .lv.late{color:#d9822b}.lv.early{color:#2f7fd1}
 .lvpill{display:inline-flex;align-items:center;gap:5px;margin-left:auto;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);padding:2px 8px;border-radius:20px;background:color-mix(in srgb,var(--accent) 13%,transparent)}
 .lvpill[hidden]{display:none}
 @keyframes lvp{0%{box-shadow:0 0 0 0 color-mix(in srgb,currentColor 55%,transparent)}100%{box-shadow:0 0 0 7px transparent}}
+.alertBtn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin:10px 0 2px;padding:9px 12px;font-size:13px}
+.alertBox{display:flex;align-items:flex-start;gap:8px;margin:10px 0 2px;padding:10px 10px 10px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--ink);font-size:13px;line-height:1.35}
+.alertBox>span{flex:1;min-width:0}.alertBox small{display:block;margin-top:3px;color:var(--muted);font-size:11.5px}
+.alertBox .ib{flex:none;width:28px;height:28px;margin:-3px -2px 0 0}
+.alertBox.soon{background:color-mix(in srgb,#e8a33d 20%,transparent)}.alertBox.now{background:color-mix(in srgb,#e5484d 20%,transparent);animation:lvp 1.6s ease-out infinite}
 </style>
 </head>
 <body>
@@ -234,7 +249,7 @@ button{ -webkit-tap-highlight-color:transparent }
 <div class="panel" id="panel">
   <div class="head">
     <div class="grab" id="grab"></div>
-    <div class="brand"><span class="logo sm"><span class="lb"></span><span class="lr"></span></span><span class="bt">Rota Curitiba</span><span class="sp"></span><button id="themeBtn" class="ib" title="Light / dark mode" aria-label="Toggle light or dark mode"></button><button id="aboutBtn" class="ib" title="About the data" aria-label="About the data"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button></div>
+    <div class="brand"><span class="logo sm"><span class="lb"></span><span class="lr"></span></span><span class="bt">Rota Curitiba</span><span class="sp"></span><button id="langBtn" class="ib lang" title="Português / English" aria-label="Português / English"></button><button id="themeBtn" class="ib" title="Light / dark mode" aria-label="Toggle light or dark mode"></button><button id="aboutBtn" class="ib" title="About the data" aria-label="About the data"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button></div>
     <div class="row" style="align-items:stretch">
       <div style="flex:1;min-width:0">
         <div class="field"><span class="tag from"></span><input id="fromIn" placeholder="Where from?" autocomplete="off"><button class="pick" data-which="from" title="Pick on the map" aria-label="Pick start on the map"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button><div class="sugg" id="fromSugg"></div></div>
@@ -258,12 +273,67 @@ button{ -webkit-tap-highlight-color:transparent }
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-08.2";
+const APP_VERSION="2026-12-08.3";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
 const pad = n => String(n).padStart(2,'0');
 function fmt(sec){ sec = Math.round(sec/60)*60; let m=Math.floor(sec/60); const h=Math.floor(m/60)%24; m%=60; return pad(h)+':'+pad(m); }
+/* ---- language: Portuguese or English (device language by default) ---- */
+let LANG=(()=>{ try{ const v=localStorage.getItem('rc-lang'); if(v==='pt'||v==='en') return v; }catch(e){} return /^pt/i.test(navigator.language||'')?'pt':'en'; })();
+const PT={
+ 'Loading the bus network…':'Carregando a rede de ônibus…','Where from?':'De onde?','Where to?':'Para onde?','Leave now':'Sair agora','Depart at':'Partir às','Arrive by':'Chegar até','Route':'Buscar',
+ 'Where are you going?':'Para onde você vai?','Light / dark mode':'Modo claro / escuro','About the data':'Sobre os dados','Pick on the map':'Escolher no mapa','Swap':'Inverter','My location':'Minha localização','Zoom in':'Aproximar','Zoom out':'Afastar',
+ 'Type an address, a stop, a neighbourhood or a place — like <i>Rua XV de Novembro, 300</i> or <i>pizza</i>. Or tap the target icon and pick a spot on the map.':'Digite um endereço, um ponto, um bairro ou um lugar — como <i>Rua XV de Novembro, 300</i> ou <i>pizza</i>. Ou toque no ícone de alvo e escolha um ponto no mapa.',
+ 'Tap any stop on the map to see its next buses.':'Toque em qualquer ponto no mapa para ver os próximos ônibus.',
+ 'number not found, showing near nº {n}':'número não encontrado, mostrando perto do nº {n}','position estimated':'posição estimada','exact address':'endereço exato','street':'rua','Neighbourhood':'Bairro','{d} away':'a {d}',
+ 'New Year':'Confraternização Universal','Labour Day':'Dia do Trabalho','Independence Day':'Independência','Christmas':'Natal','Good Friday':'Sexta-feira Santa','Carnival':'Carnaval',
+ 'Holiday ({h}) – Sunday timetable':'Feriado ({h}) – horário de domingo','Sunday timetable':'Horário de domingo','Saturday timetable':'Horário de sábado','Weekday timetable':'Horário de dia útil',
+ 'Start here':'Sair daqui','Go here':'Ir para cá','Nearby stops':'Pontos próximos','Near {s}':'Perto de {s}','Point on map':'Ponto no mapa',
+ 'Tap the map to set your start':'Toque no mapa para definir a origem','Tap the map to set your destination':'Toque no mapa para definir o destino',
+ 'From your device':'Do seu aparelho','Set on this device · tap ◎ on the map to change':'Definida neste aparelho · toque em ◎ no mapa para mudar','Tap the map once to set where you are':'Toque no mapa uma vez para marcar onde você está',
+ '+{n} more line':'+{n} linha','+{n} more lines':'+{n} linhas','Nothing found. Check the spelling, or tap Map.':'Nada encontrado. Confira a grafia ou escolha no mapa.',
+ 'data from URBS, {d}':'dados da URBS, {d}','Set both start and destination':'Defina a origem e o destino',
+ 'Best':'Melhor','Fastest':'Mais rápida','Fewest transfers':'Menos baldeações','Least walking':'Menos caminhada','Latest departure':'Saída mais tarde','Just walk':'Só caminhar',
+ 'Accessible':'Acessível','Wheelchair or reduced mobility: slower walking, more time to transfer, shorter walks':'Cadeira de rodas ou mobilidade reduzida: caminhada mais lenta, mais tempo para baldeação, caminhadas mais curtas',
+ 'No trip found that arrives by {t} on this day. Try a later arrival time.':'Nenhuma viagem chega até {t} neste dia. Tente um horário de chegada mais tarde.',
+ 'No bus connection found from {t} on this day. Try a later time, or a start or destination closer to a bus stop (within {m} m).':'Nenhuma conexão de ônibus a partir de {t} neste dia. Tente um horário mais tarde, ou uma origem ou destino mais perto de um ponto (até {m} m).',
+ '← All options':'← Todas as opções','{n} option · tap one for details':'{n} opção · toque para ver detalhes','{n} options · tap one for details':'{n} opções · toque em uma para ver detalhes',' arriving by {t}':' chegando até {t}',
+ 'Bus leaves {s} at {t}':'Ônibus sai de {s} às {t}','Walk the whole way':'A pé o trajeto todo','Details ›':'Detalhes ›','Earlier':'Mais cedo','Later departures':'Mais tarde',
+ 'direct':'direto','{n} transfer':'{n} baldeação','{n} transfers':'{n} baldeações','{n} min walk':'{n} min a pé',
+ 'Times are URBS scheduled times; <b>Live</b> lines use the buses’ GPS positions, updated every 15 s. Times between URBS timing points are estimated from distance, and buses can run early or late in traffic.':'Os horários são os programados pela URBS; as linhas <b>Ao vivo</b> usam a posição GPS dos ônibus, atualizada a cada 15 s. Horários entre os pontos de controle da URBS são estimados pela distância, e os ônibus podem adiantar ou atrasar no trânsito.',
+ 'Times are URBS scheduled times. Times between URBS timing points are estimated from distance, and buses can run early or late in traffic.':'Os horários são os programados pela URBS. Horários entre os pontos de controle da URBS são estimados pela distância, e os ônibus podem adiantar ou atrasar no trânsito.',
+ 'Change platform':'Trocar de plataforma','Walk':'Caminhe','Inside {s}, ':'Dentro do {s}, ','Walk ':'Caminhe ',' (~{m} m) to {s}':' (~{m} m) até {s}',
+ 'Electric ramp on this line':'Rampa elétrica nesta linha','Wheelchair lift on this line':'Elevador para cadeira de rodas nesta linha','Lift or electric ramp on this line':'Elevador ou rampa elétrica nesta linha',
+ 'Wait {n} min':'Espera de {n} min',' · next buses {x}':' · próximos {x}','Next buses {x}':'Próximos ônibus {x}','{n} stop · {m} min':'{n} ponto · {m} min','{n} stops · {m} min':'{n} pontos · {m} min','Get off at {s}':'Desça em {s}',
+ 'arriving now':'chegando agora','in {m} min ({t})':'em {m} min ({t})','on time':'no horário','{m} min late':'{m} min atrasado','{m} min early':'{m} min adiantado',
+ 'Live · your bus {w} · {st}':'Ao vivo · seu ônibus {w} · {st}','Live · an earlier bus {w}':'Ao vivo · um ônibus antes {w}','Live · next tracked bus {w} · {st}':'Ao vivo · próximo ônibus rastreado {w} · {st}','now':'agora','Live':'Ao vivo',
+ '⇄ Other direction':'⇄ Outro sentido','✕ All lines':'✕ Todas as linhas','show all platforms':'ver todas as plataformas','from {t}':'a partir de {t}','No more scheduled buses at this stop today.':'Não há mais ônibus programados neste ponto hoje.',
+ 'Location isn’t available here. Tap the map where you are.':'Localização indisponível aqui. Toque no mapa onde você está.','Tap ◎ again to move your location':'Toque em ◎ de novo para mudar sua localização','Finding your location…':'Buscando sua localização…','Location saved on this device':'Localização salva neste aparelho','Updating to the latest version…':'Atualizando para a versão mais recente…','Could not load the bus data ({e}).':'Não foi possível carregar os dados dos ônibus ({e}).',
+ 'Fare: {x}':'Tarifa: {x}','{n} fares: {x}':'{n} tarifas: {x}','{a} with the URBS card (half fare on Sundays and holidays), {b} otherwise':'{a} com o cartão URBS (meia tarifa aos domingos e feriados), {b} sem ele',
+ ' · transfers inside terminals and tube stations are free':' · baldeações dentro de terminais e estações-tubo são gratuitas',
+ ' · the transfer is outside a terminal, so it costs a new fare unless it is an URBS temporal-integration point (URBS card only)':' · a baldeação é fora de terminal: paga nova tarifa, a menos que seja um ponto de integração temporal da URBS (só com cartão URBS)',
+ ' · transfers are outside a terminal, so each costs a new fare unless it is an URBS temporal-integration point (URBS card only)':' · as baldeações são fora de terminal: cada uma paga nova tarifa, a menos que seja um ponto de integração temporal da URBS (só com cartão URBS)',
+ 'Restaurant':'Restaurante','Fast food':'Lanchonete','Café':'Café','Bar':'Bar','Bakery':'Padaria','Supermarket':'Supermercado','Market':'Mercado','Shopping mall':'Shopping','Shop':'Loja','Pharmacy':'Farmácia','Hospital':'Hospital','Clinic':'Clínica','School':'Escola','University':'Universidade','Bank':'Banco','Gas station':'Posto de gasolina','Place of worship':'Templo / igreja','Library':'Biblioteca','Culture':'Cultura','Museum':'Museu','Sight':'Ponto turístico','Hotel':'Hotel','Park':'Parque','Sports':'Esportes','Gym':'Academia','Public service':'Serviço público','Bikes':'Bicicletas','Pets':'Pets','Beauty':'Beleza','Cars':'Carros','Office':'Escritório','Service':'Serviço','Place':'Lugar',
+ 'Remind me when to leave':'Avisar a hora de sair','Leave now':'Sair agora','Leave at <b>{t}</b> · in {m} min':'Saia às <b>{t}</b> · em {m} min','You’ll get a notification, even with the screen locked.':'Você vai receber uma notificação, mesmo com a tela bloqueada.','Keep this page open to be alerted.':'Deixe esta página aberta para ser avisado.','Cancel the alert':'Cancelar o alerta',
+ 'For an alert with the screen locked, add Rota Curitiba to your Home Screen (Share → Add to Home Screen), open it from there and set the alert again.':'Para receber o alerta com a tela bloqueada, adicione o Rota Curitiba à Tela de Início (Compartilhar → Adicionar à Tela de Início), abra por lá e ative o alerta de novo.',
+ 'Notifications are off, so keep this page open to be alerted.':'As notificações estão desativadas; deixe esta página aberta para ser avisado.','Couldn’t set up notifications, so keep this page open to be alerted.':'Não foi possível ativar as notificações; deixe esta página aberta para ser avisado.',
+ 'Alert set for {t}':'Alerta marcado para {t}','Your bus is early: leave at {t}':'Seu ônibus está adiantado: saia às {t}','Walk {w} min to {stop} for the {line} at {t}.':'Caminhe {w} min até {stop} para pegar o {line} das {t}.','The {line} is due at {stop} at {t}.':'O {line} passa em {stop} às {t}.','Leave in 5 min':'Saia em 5 min','Time to leave':'Hora de sair',
+};
+function tr(en,v){ let t=(LANG==='pt'&&PT[en]!=null)?PT[en]:en; if(v) t=t.replace(/\{(\w+)\}/g,(m,k)=>v[k]!=null?v[k]:m); return t; }
+const dl=l=>l==='My location'?tr('My location'):l;
+function applyStatic(){ document.documentElement.lang=LANG==='pt'?'pt-BR':'en';
+  const set=(sel,f)=>document.querySelectorAll(sel).forEach(f);
+  $('loadmsg').textContent=tr('Loading the bus network…'); $('fromIn').placeholder=tr('Where from?'); $('toIn').placeholder=tr('Where to?');
+  set('#when [data-v="now"]',e=>e.textContent=tr('Leave now')); set('#when [data-v="at"]',e=>e.textContent=tr('Depart at')); set('#when [data-v="arrive"]',e=>e.textContent=tr('Arrive by'));
+  $('go').textContent=tr('Route');
+  set('.empty .et',e=>e.textContent=tr('Where are you going?')); const es=document.querySelectorAll('.empty .es'); if(es[0]) es[0].innerHTML=tr('Type an address, a stop, a neighbourhood or a place — like <i>Rua XV de Novembro, 300</i> or <i>pizza</i>. Or tap the target icon and pick a spot on the map.'); if(es[1]) es[1].textContent=tr('Tap any stop on the map to see its next buses.');
+  $('themeBtn').title=tr('Light / dark mode'); $('aboutBtn').title=tr('About the data'); $('aboutBtn').setAttribute('aria-label',tr('About the data'));
+  set('.pick',e=>{ e.title=tr('Pick on the map'); e.setAttribute('aria-label',tr('Pick on the map')); }); $('swap').title=tr('Swap'); $('locBtn').title=tr('My location'); $('locBtn').setAttribute('aria-label',tr('My location'));
+  $('zin').setAttribute('aria-label',tr('Zoom in')); $('zout').setAttribute('aria-label',tr('Zoom out'));
+  $('langBtn').textContent=LANG==='pt'?'EN':'PT'; }
+applyStatic();
+$('langBtn').onclick=()=>{ LANG=LANG==='pt'?'en':'pt'; try{ localStorage.setItem('rc-lang',LANG); }catch(e){} try{ saveTrip(); }catch(e){} location.reload(); };   // "My location" is stored in English, shown in the current language
 function durTxt(sec){ const m=Math.round(sec/60); if(m<60) return m+' min'; return Math.floor(m/60)+' h '+(m%60? (m%60)+' min':''); }
 function norm(s){ return s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(); }
 const TYPES={r:'rua',rua:'rua',av:'avenida',avenida:'avenida',al:'alameda',alameda:'alameda',tv:'travessa',trav:'travessa',travessa:'travessa',pca:'praca',pc:'praca',praca:'praca',rod:'rodovia',rodovia:'rodovia',estr:'estrada',estrada:'estrada',lgo:'largo',largo:'largo'};
@@ -293,12 +363,12 @@ function addrSearch(q){
   out.sort((a,b)=>a.sc-b.sc);
   const qn=norm(q.trim()); const ws=qn.split(/\s+/);
   const res=out.slice(0,8).map(o=>{ const g=geocodeStreet(o.st,o.num); const label=o.st.name+(o.num!=null?', '+o.num:'');
-    return {label, sub:(o.st.bairro?o.st.bairro+' · ':'')+(o.num!=null?(g.far?'number not found, showing near nº '+g.near:(g.approx?'position estimated':'exact address')):'street'), x:g.x,y:g.y, kind:'addr', sc:o.num!=null?-3:0.5}; });
+    return {label, sub:(o.st.bairro?o.st.bairro+' · ':'')+(o.num!=null?(g.far?tr('number not found, showing near nº {n}',{n:g.near}):(g.approx?tr('position estimated'):tr('exact address'))):tr('street')), x:g.x,y:g.y, kind:'addr', sc:o.num!=null?-3:0.5}; });
   if(!m && qn.length>=3){
-    for(const b of addrIdx.bairros) if(ws.every(w=>b.n.includes(w))) res.push({label:b.name,sub:'Neighbourhood',x:b.x,y:b.y,kind:'bairro',sc:b.n.startsWith(qn)?-2.5:0.2});
+    for(const b of addrIdx.bairros) if(ws.every(w=>b.n.includes(w))) res.push({label:b.name,sub:tr('Neighbourhood'),x:b.x,y:b.y,kind:'bairro',sc:b.n.startsWith(qn)?-2.5:0.2});
     const ref=state.me||{x:view.x,y:view.y}; const pr=[];
     for(const p of addrIdx.pois){ const byName=ws.every(w=>p.n.includes(w)); const byCat=!byName&&ws.every(w=>p.k.includes(w)||p.n.includes(w)); if(!byName&&!byCat) continue;
-      const dist=Math.hypot(p.x-ref.x,p.y-ref.y); pr.push({label:p.name,sub:pcat(p.cat).l+(p.detail?' · '+p.detail:'')+` · ${dist<1000?Math.round(dist/10)*10+' m':(dist/1000).toFixed(1)+' km'} away`,x:p.x,y:p.y,kind:'poi',icon:pcat(p.cat).i,
+      const dist=Math.hypot(p.x-ref.x,p.y-ref.y); pr.push({label:p.name,sub:pcat(p.cat).l+(p.detail?' · '+p.detail:'')+' · '+tr('{d} away',{d:dist<1000?Math.round(dist/10)*10+' m':(dist/1000).toFixed(1)+' km'}),x:p.x,y:p.y,kind:'poi',icon:pcat(p.cat).i,
         sc:(byName?(p.n.startsWith(qn)?-1:0.1):0.35)+Math.min(dist,20000)/40000}); }
     pr.sort((a,b)=>a.sc-b.sc); res.push(...pr.slice(0,15));
   }
@@ -316,16 +386,16 @@ function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=
 function holidayName(ds){
   const [y,m,d]=ds.split('-').map(Number); const md=pad(m)+'-'+pad(d);
   const fixed={'01-01':'New Year','04-21':'Tiradentes','05-01':'Labour Day','09-07':'Independence Day','09-08':'Nossa Sra. da Luz (Curitiba)','10-12':'Nossa Sra. Aparecida','11-02':'Finados','11-15':'Proclamação da República','11-20':'Consciência Negra','12-25':'Christmas'};
-  if(fixed[md]) return fixed[md];
+  if(fixed[md]) return tr(fixed[md]);
   const e=easter(y), dt=new Date(Date.UTC(y,m-1,d)); const diff=Math.round((dt-e)/864e5);
-  if(diff===-2) return 'Good Friday'; if(diff===60) return 'Corpus Christi'; if(diff===-47) return 'Carnival';
+  if(diff===-2) return tr('Good Friday'); if(diff===60) return 'Corpus Christi'; if(diff===-47) return tr('Carnival');
   return null;
 }
 function dayType(ds){ // 'u' weekday, 's' saturday, 'd' sunday/holiday
-  const h=holidayName(ds); if(h) return {k:'d',label:`Holiday (${h}) – Sunday timetable`};
+  const h=holidayName(ds); if(h) return {k:'d',label:tr('Holiday ({h}) – Sunday timetable',{h})};
   const [y,m,d]=ds.split('-').map(Number); const w=new Date(Date.UTC(y,m-1,d)).getUTCDay();
-  if(w===0) return {k:'d',label:'Sunday timetable'}; if(w===6) return {k:'s',label:'Saturday timetable'};
-  return {k:'u',label:'Weekday timetable'};
+  if(w===0) return {k:'d',label:tr('Sunday timetable')}; if(w===6) return {k:'s',label:tr('Saturday timetable')};
+  return {k:'u',label:tr('Weekday timetable')};
 }
 function prevDate(ds){ const [y,m,d]=ds.split('-').map(Number); const t=new Date(Date.UTC(y,m-1,d)-864e5); return t.toISOString().slice(0,10); }
 
@@ -337,10 +407,16 @@ const WALK=1.25;         // m/s ≈ 4.5 km/h, an average adult pace on city side
 const DETOUR=1.3;
 const MAX_ACCESS=900;    // m straight-line for origin/destination walk
 const MAX_XFER=350;      // m straight-line between stops for transfers
+const AT_STOP=50;         // m: closer than this to a stop counts as being at it
 const MIN_XFER=60;       // s added to every walking transfer
 
-function walkSec(d){ return Math.round(d*DETOUR/WALK); }            // straight-line fallback before the street graph loads
-function streetSec(m){ return Math.round(m/WALK + Math.min(90, m/250*15)); }   // street distance + ~15 s per 250 m for crossings and lights
+let ACC=false; try{ ACC=localStorage.getItem('rc-acc')==='1'; }catch(e){}
+const ACC_WF=1.6, ACC_XFER=120;   // wheelchair / reduced mobility: ~0.8 m/s and 2 extra minutes per transfer
+const WF=()=>ACC?ACC_WF:1;
+function walkSec0(d){ return Math.round(d*DETOUR/WALK); }
+function streetSec0(m){ return Math.round(m/WALK + Math.min(90, m/250*15)); }
+function walkSec(d){ return Math.round(walkSec0(d)*WF()); }            // straight-line fallback before the street graph loads
+function streetSec(m){ return Math.round(streetSec0(m)*WF()); }   // street distance + ~15 s per 250 m for crossings and lights
 
 async function loadData(){
   const r = await fetch('data.json?v='+APP_VERSION); if(!r.ok) throw new Error('data.json '+r.status);
@@ -374,7 +450,7 @@ async function loadData(){
   foot=new Array(N);
   for(let i=0;i<N;i++){ const gx=Math.floor(SX[i]/G), gy=Math.floor(SY[i]/G); const out=[];
     for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){ const a=grid.get(key(gx+dx,gy+dy)); if(!a)continue;
-      for(const j of a){ if(j===i)continue; const d=Math.hypot(SX[i]-SX[j],SY[i]-SY[j]); if(d<=MAX_XFER) out.push(j, walkSec(d)+MIN_XFER); } }
+      for(const j of a){ if(j===i)continue; const d=Math.hypot(SX[i]-SX[j],SY[i]-SY[j]); if(d<=MAX_XFER) out.push(j, walkSec0(d)+MIN_XFER); } }
     foot[i]=out; }
   window._grid=grid; window._G=G; window._key=key;
   // search index: group stops by name
@@ -437,7 +513,7 @@ function raptor(orig, dest, t0, day, maxRides=5, banned=null){
     }
     // walking transfers from stops reached by ride
     marked=new Set(newly);
-    for(const s of newly){ const f=foot[s]; for(let i=0;i<f.length;i+=2){ const s2=f[i]; if(newly.has(s2)) continue; const t=arr[s]+f[i+1]; if(t<arr[s2] && t<best[s2] && t<bestDest){ arr[s2]=t; best[s2]=t; lwN[s2]=f[i+1]; par.set(s2,{k:'walk',from:s,w:f[i+1]}); marked.add(s2);} } }
+    for(const s of newly){ const f=foot[s]; for(let i=0;i<f.length;i+=2){ const s2=f[i]; if(newly.has(s2)) continue; const fw=ACC?Math.round((f[i+1]-MIN_XFER)*ACC_WF)+MIN_XFER+ACC_XFER:f[i+1]; const t=arr[s]+fw; if(t<arr[s2] && t<best[s2] && t<bestDest){ arr[s2]=t; best[s2]=t; lwN[s2]=fw; par.set(s2,{k:'walk',from:s,w:fw}); marked.add(s2);} } }
     rounds.push({arr,par}); prev=arr; lw=lwN;
     const [b,bs]=evalDest(arr);
     if(b<bestDest){ bestDest=b; results.push({k,arr:b,stop:bs}); }
@@ -471,6 +547,22 @@ function buildItin(rounds,k,s,wDest,t0,day){
   end=t;
   return {legs,start,end,rides:rides.filter(r=>!r.cont).length,day};
 }
+/* ---- fares: R$ 6,00 (R$ 3,00 with the URBS card on Sundays and holidays); changing inside a terminal or the same tube station is free ---- */
+const FARE=600, FARE_SUN=300;
+function freeXfer(a,b){ if(a===b) return true; const ga=searchIdx[stopGroup[a]]; if(ga!==searchIdx[stopGroup[b]]) return false;
+  if(ga.term) return true; if(ga.tube) return Math.hypot(SX[a]-SX[b],SY[a]-SY[b])<=30; return false; }
+function itinFare(it){ if(it.fare) return it.fare; let paid=0, street=0, prev=null;
+  for(const l of it.legs){ if(l.type!=='ride') continue; const P=D.pats[l.p];
+    if(l.cont){ prev=P.stops[l.toPos]; continue; }
+    if(prev==null||!freeXfer(prev,P.stops[l.fromPos])){ paid++; if(prev!=null) street++; }
+    prev=P.stops[l.toPos]; }
+  return it.fare={paid,street,sun:it.day==='d'}; }
+const brl=c=>'R$ '+(c/100).toFixed(2).replace('.',',');
+function fareShort(it){ const f=itinFare(it); if(!f.paid) return ''; const one=f.sun?FARE_SUN:FARE; return brl(one*f.paid); }
+function fareNote(it){ const f=itinFare(it); if(!f.paid) return '';
+  const base=f.sun?tr('{a} with the URBS card (half fare on Sundays and holidays), {b} otherwise',{a:brl(FARE_SUN*f.paid),b:brl(FARE*f.paid)}):brl(FARE*f.paid);
+  const x=f.street?tr(f.street===1?' · the transfer is outside a terminal, so it costs a new fare unless it is an URBS temporal-integration point (URBS card only)':' · transfers are outside a terminal, so each costs a new fare unless it is an URBS temporal-integration point (URBS card only)'):(it.rides>1?tr(' · transfers inside terminals and tube stations are free'):'');
+  return '💳 '+(f.paid>1?tr('{n} fares: {x}',{n:f.paid,x:base}):tr('Fare: {x}',{x:base}))+x; }
 function directWalk(ox,oy,dx,dy){ return walkSec(Math.hypot(ox-dx,oy-dy)); }
 
 /* ================= map ================= */
@@ -517,6 +609,7 @@ const PCAT={
   car:{l:'Cars',i:'🚗',k:'oficina mecanico carro autopecas'}, office:{l:'Office',i:'💼',k:'escritorio empresa office coworking'},
   service:{l:'Service',i:'🔧',k:'servico conserto assistencia service'}, place:{l:'Place',i:'📍',k:''}
 };
+if(LANG==='pt') for(const k in PCAT) PCAT[k].l=tr(PCAT[k].l);
 const pcat=c=>PCAT[c]||PCAT.place;
 // when an area is crowded, show what people look for most first
 const PRIO={restaurant:1,fastfood:1,cafe:1,bar:1,bakery:1,supermarket:1,pharmacy:1,hospital:1,mall:1,market:2,museum:2,sight:2,park:2,hotel:2,university:2,school:3,bank:3,fuel:3,culture:3,library:3,gym:3,sport:3,clinic:4,shop:4,worship:4,public:4,pet:5,beauty:5,bike:5,car:6,office:7,service:7,place:8};
@@ -554,8 +647,8 @@ function openPlace(i){
   const near=nearStops(p.x,p.y,600); const groups=[]; for(const [s,d] of near){ const g=stopGroup[s]; if(groups.some(o=>o.g===g))continue; groups.push({g,s,d}); if(groups.length>=4)break; }
   const b=$('body'); $('panel').classList.remove('collapsed');
   b.innerHTML=`<div class="stophead"><h3>${c.i} ${esc(p.name)}</h3><div class="next">${esc(c.l)}${p.detail?' · '+esc(p.detail):''}</div>
-    <div class="row"><button class="btn ghost" id="pf">Start here</button><button class="btn ghost" id="pt">Go here</button></div></div>
-    ${groups.length?`<div class="lhint">Nearby stops</div>`+groups.map((o,k)=>`<div class="dep pstop" data-k="${k}" style="cursor:pointer"><span>🚏</span><span class="h">${esc(searchIdx[o.g].name)}<small>${stopRoutes(o.s).slice(0,6).map(ri=>D.routes[ri][0]).join(' · ')}</small></span><span class="in">${Math.round(o.d)} m</span></div>`).join(''):''}`;
+    <div class="row"><button class="btn ghost" id="pf">${tr('Start here')}</button><button class="btn ghost" id="pt">${tr('Go here')}</button></div></div>
+    ${groups.length?`<div class="lhint">${tr('Nearby stops')}</div>`+groups.map((o,k)=>`<div class="dep pstop" data-k="${k}" style="cursor:pointer"><span>🚏</span><span class="h">${esc(searchIdx[o.g].name)}<small>${stopRoutes(o.s).slice(0,6).map(ri=>D.routes[ri][0]).join(' · ')}</small></span><span class="in">${Math.round(o.d)} m</span></div>`).join(''):''}`;
   const pt={x:p.x,y:p.y,label:p.name};
   $('pf').onclick=()=>setPoint('from',pt); $('pt').onclick=()=>setPoint('to',pt);
   b.querySelectorAll('.pstop').forEach(el=>el.onclick=()=>openStop(groups[+el.dataset.k].s));
@@ -633,7 +726,7 @@ function refineFootpaths(){ let i=0; const step=()=>{ const t=performance.now();
     while(i<N && performance.now()-t<12){ const s=i++; const f=streetDists(SX[s],SY[s],MAX_XFER*1.6); if(!f) continue; const out=[];
       for(const [j] of nearStops(SX[s],SY[s],MAX_XFER)){ if(j===s) continue; let m=f(j); if(m===null){ m=Math.hypot(SX[s]-SX[j],SY[s]-SY[j])*DETOUR; }
         const st=Math.hypot(SX[s]-SX[j],SY[s]-SY[j]); if(stopGroup[j]===stopGroup[s] && st<200) m=Math.min(m,st*1.2);   // platforms of one terminal/station: walk inside it
-        if(m<=MAX_XFER*1.6) out.push(j, streetSec(m)+MIN_XFER); }
+        if(m<=MAX_XFER*1.6) out.push(j, streetSec0(m)+MIN_XFER); }
       foot[s]=out; }
     if(i<N) setTimeout(step,0); else { window.footRefined=performance.now(); if(window._restored && state.from && state.to && state.itins.length){ const sel=state.sel, v=state.view, ol=state.openLegs; const cam={...view}; restoring=true; plan(state.arriveBy!=null?null:state.t0); state.sel=Math.min(sel,state.itins.length-1); state.view=v; state.openLegs=ol; renderResults(); stopCam(); Object.assign(view,cam); state.reveal=null; draw(); restoring=false; window._restored=false; } } };
   step(); }
@@ -936,10 +1029,10 @@ function tap(px,py){
   for(const g of searchIdx){ if(!g.term)continue; const [sx,sy]=w2s(g.x,g.y); if(Math.hypot(sx-px,sy-py)<12){ openStop(g.stops[0],true); return; } }
   if(state.stopSel||state.expanded!=null){ state.stopSel=null; state.expanded=null; draw(); }
 }
-function placeLabel(x,y){ const ns=nearStops(x,y,600); return ns.length? 'Near '+SNAME[ns[0][0]] : 'Point on map'; }
+function placeLabel(x,y){ const ns=nearStops(x,y,600); return ns.length? tr('Near {s}',{s:SNAME[ns[0][0]]}) : tr('Point on map'); }
 
 /* ================= UI ================= */
-function setPicking(w){ state.picking=w; document.querySelectorAll('.pick').forEach(b=>b.classList.toggle('on',b.dataset.which===w)); cv.classList.toggle('picking',!!w); if(w&&w!=='me'){ toast('Tap the map to set '+(w==='from'?'your start':'your destination')); if(innerWidth<760)$('panel').classList.add('collapsed'); } else $('panel').classList.remove('collapsed'); }
+function setPicking(w){ state.picking=w; document.querySelectorAll('.pick').forEach(b=>b.classList.toggle('on',b.dataset.which===w)); cv.classList.toggle('picking',!!w); if(w&&w!=='me'){ toast(tr(w==='from'?'Tap the map to set your start':'Tap the map to set your destination')); if(innerWidth<760)$('panel').classList.add('collapsed'); } else $('panel').classList.remove('collapsed'); }
 document.querySelectorAll('.pick').forEach(b=>b.onclick=()=>setPicking(state.picking===b.dataset.which?null:b.dataset.which));
 // mobile bottom sheet: drag the top area between collapsed, half and full height
 (function(){ const P=$('panel'), head=P.querySelector('.head'); let st=null;
@@ -967,7 +1060,7 @@ function restoreTrip(){ let s=null; try{ s=JSON.parse(localStorage.getItem('rc-t
   if(Date.now()-(s.saved||0)>3*864e5) return false;               // older than 3 days: start fresh
   restoring=true;
   try{
-    if(s.from){ state.from=s.from; $('fromIn').value=s.from.label; } if(s.to){ state.to=s.to; $('toIn').value=s.to.label; }
+    if(s.from){ state.from=s.from; $('fromIn').value=dl(s.from.label); } if(s.to){ state.to=s.to; $('toIn').value=dl(s.to.label); }
     if(s.when&&s.when!=='now'){ const b=$('when').querySelector(`button[data-v="${s.when}"]`); if(b){ b.click(); if(s.date) $('date').value=s.date; if(s.time) $('time').value=s.time; updDay(); } }
     if(s.pref) PREF=s.pref;
     if(state.from&&state.to){ plan();
@@ -978,19 +1071,19 @@ function restoreTrip(){ let s=null; try{ s=JSON.parse(localStorage.getItem('rc-t
   restoring=false; window._restored=!!(state.from&&state.to); return true; }
 let _saveT=null; function saveSoon(){ clearTimeout(_saveT); _saveT=setTimeout(saveTrip,400); }
 addEventListener('pagehide',saveTrip); document.addEventListener('visibilitychange',()=>{ if(document.hidden) saveTrip(); });
-function setPoint(which,pt){ state[which]=pt; $(which+'In').value=pt?pt.label:''; state.stopSel=null; draw(); if(state.from&&state.to) plan(); saveSoon(); }
-$('swap').onclick=()=>{ saveSoon(); const sb=$('swap'); sb.classList.toggle('spin'); const a=state.from; state.from=state.to; state.to=a; $('fromIn').value=state.from?state.from.label:''; $('toIn').value=state.to?state.to.label:''; if(state.from&&state.to)plan(); else draw(); };
+function setPoint(which,pt){ state[which]=pt; $(which+'In').value=pt?dl(pt.label):''; state.stopSel=null; draw(); if(state.from&&state.to) plan(); saveSoon(); }
+$('swap').onclick=()=>{ saveSoon(); const sb=$('swap'); sb.classList.toggle('spin'); const a=state.from; state.from=state.to; state.to=a; $('fromIn').value=state.from?dl(state.from.label):''; $('toIn').value=state.to?dl(state.to.label):''; if(state.from&&state.to)plan(); else draw(); };
 function setupSearch(which){
   const inp=$(which+'In'), box=$(which+'Sugg'); let items=[], act=-1;
-  const meItem=()=>({label:'My location',sub:state.me?(state.me.src==='gps'?'From your device':'Set on this device · tap ◎ on the map to change'):'Tap the map once to set where you are',x:state.me?state.me.x:0,y:state.me?state.me.y:0,kind:'me',sc:-99});
+  const meItem=()=>({label:'My location',sub:state.me?(state.me.src==='gps'?tr('From your device'):tr('Set on this device · tap ◎ on the map to change')):tr('Tap the map once to set where you are'),x:state.me?state.me.x:0,y:state.me?state.me.y:0,kind:'me',sc:-99});
   const show=()=>{ const raw=inp.value.trim(); const q=norm(raw);
-    if(q.length<2||!searchIdx){ if(!searchIdx||(q&&!'my location minha localizacao'.includes(q))){box.style.display='none';return;} items=[meItem()]; act=-1; box.innerHTML=`<div data-i="0">📍 My location<small>${esc(items[0].sub)}</small></div>`; box.style.display='block'; return; }
+    if(q.length<2||!searchIdx){ if(!searchIdx||(q&&!'my location minha localizacao'.includes(q))){box.style.display='none';return;} items=[meItem()]; act=-1; box.innerHTML=`<div data-i="0">📍 ${tr('My location')}<small>${esc(items[0].sub)}</small></div>`; box.style.display='block'; return; }
     const words=q.split(/\s+/); const hasNum=/\d/.test(q);
-    const stops=searchIdx.filter(g=>words.every(w=>g.n.includes(w))).map(g=>({label:g.name,sub:g.routes.slice(0,3).map(r=>D.routes[r][0]+' '+D.routes[r][1]).join(' · ')+(g.routes.length>3?` · +${g.routes.length-3} more line${g.routes.length>4?'s':''}`:''),x:g.x,y:g.y,kind:'stop',
+    const stops=searchIdx.filter(g=>words.every(w=>g.n.includes(w))).map(g=>({label:g.name,sub:g.routes.slice(0,3).map(r=>D.routes[r][0]+' '+D.routes[r][1]).join(' · ')+(g.routes.length>3?' · '+tr(g.routes.length>4?'+{n} more lines':'+{n} more line',{n:g.routes.length-3}):''),x:g.x,y:g.y,kind:'stop',
       sc:(g.n.startsWith(q)?-0.5:0.4)+(g.term?-2.4:0)+(g.tube?-0.6:0)-Math.min(g.routes.length,10)*0.02+(hasNum&&!/\d/.test(g.n)?1:0)}));
     items=addrSearch(raw).concat(stops).sort((a,b)=>a.sc-b.sc).slice(0,25); if('my location minha localizacao'.includes(q)||q.startsWith('my loc')) items.unshift(meItem());
     const ic={stop:'🚏',addr:'📍',bairro:'🏘️',poi:'⭐',me:'🔵'};
-    act=-1; box.innerHTML=items.length?items.map((g,i)=>`<div data-i="${i}">${(g.icon||ic[g.kind])} ${esc(g.label)}<small>${esc(g.sub)}</small></div>`).join(''):'<div style="cursor:default;color:var(--muted)">Nothing found. Check the spelling, or tap Map.</div>';
+    act=-1; box.innerHTML=items.length?items.map((g,i)=>`<div data-i="${i}">${(g.icon||ic[g.kind])} ${esc(dl(g.label))}<small>${esc(g.sub)}</small></div>`).join(''):`<div style="cursor:default;color:var(--muted)">${tr('Nothing found. Check the spelling, or tap Map.')}</div>`;
     box.style.display='block'; };
   const choose=i=>{ const g=items[i]; if(!g)return; box.style.display='none'; inp.blur();
     if(g.kind==='me'&&!state.me){ pendingMe=which; startGPS(()=>askManualLocation()); return; } setPoint(which,{x:g.x,y:g.y,label:g.label}); if(!(state.from&&state.to)) fitTo([[g.x,g.y]].concat(state.from?[[state.from.x,state.from.y]]:[]).concat(state.to?[[state.to.x,state.to.y]]:[])); };
@@ -1008,25 +1101,31 @@ addEventListener('resize',()=>updSeg());
 $('when').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return; whenMode=b.dataset.v; [...$('when').querySelectorAll('button')].forEach(x=>x.classList.toggle('on',x===b)); updSeg(); const at=whenMode!=='now'; $('atRow').style.display=at?'flex':'none'; updDay(); });
 $('date').onchange=$('time').onchange=()=>updDay();
 function queryTime(){ if(whenMode==='now'){ return nowSP(); } const [h,m]=($('time').value||'00:00').split(':').map(Number); return {date:$('date').value||nowSP().date, sec:h*3600+m*60}; }
-function updDay(){ const q=queryTime(); $('daynote').textContent=dayType(q.date).label+(D?` · data from URBS, ${D.gen}`:'')+` · v${APP_VERSION}`; }
-$('go').onclick=()=>{ if(!state.from||!state.to){ toast('Set both start and destination'); return;} plan(); };
+function updDay(){ const q=queryTime(); $('daynote').textContent=dayType(q.date).label+(D?' · '+tr('data from URBS, {d}',{d:D.gen}):'')+` · v${APP_VERSION}`; }
+$('go').onclick=()=>{ if(!state.from||!state.to){ toast(tr('Set both start and destination')); return;} plan(); };
 
 /* ------- planning ------- */
 function shiftItin(it,sh){ it.start+=sh; it.end+=sh; it.legs.forEach(l=>{ if(l.type==='ride'){l.dep+=sh;l.arr+=sh;} else {l.start+=sh;l.end+=sh;} }); return it; }
 function itinWalk(it){ return it.legs.reduce((a,l)=>a+(l.type==='walk'&&!l.hide?l.dur:0),0); }
 function itinSig(it){ return it.legs.filter(l=>l.type==='ride'&&!l.cont).map(l=>D.routes[D.pats[l.p].route][0]+'@'+D.pats[l.p].stops[l.fromPos]).join('>'); }
 let PREF='best'; try{ PREF=localStorage.getItem('rc-pref')||'best'; }catch(e){}
-const PREFS=[['best','Best'],['fast','Fastest'],['xfer','Fewest transfers'],['walk','Least walking']];
+const PREFS=[['best','Best'],['fast','Fastest'],['xfer','Fewest transfers'],['walk','Least walking']].map(([k,l])=>[k,tr(l)]);
 function placeGroup(p){ if(!p||!p.label||!searchIdx) return null; const g=searchIdx.find(g=>g.name===p.label && Math.hypot(g.x-p.x,g.y-p.y)<60); return g&&g.stops.length>1?g:null; }
 function plan(laterFrom){
   const q=queryTime(); const arrive=whenMode==='arrive'&&laterFrom==null; let t0=laterFrom!=null?laterFrom:q.sec; const T=arrive?q.sec:null;
   const o=state.from,d=state.to;
-  const access=(p,R=MAX_ACCESS)=>{ const near=nearStops(p.x,p.y,R);
+  const access=(p,R=ACC?600:MAX_ACCESS)=>{ const near=nearStops(p.x,p.y,R);
     const f=WG? streetDists(p.x,p.y,R*1.5) : null;
     if(!f) return near.map(([s,dd])=>[s,walkSec(dd)]);
     const out=[]; for(const [s,dd] of near){ const m=f(s); if(m===null) out.push([s,walkSec(dd)]); else if(m<=R*1.5) out.push([s,streetSec(m)]); }   // too far by street: left out
     // a terminal / station chosen as start or end: all its platforms count as being there
     const g=placeGroup(p); if(g){ const inG=new Set(g.stops); for(const e of out) if(inG.has(e[0])) e[1]=0; for(const s of g.stops) if(!out.some(e=>e[0]===s)) out.push([s,0]); }
+    // already at the stop: no "walk 20 m" step (GPS is only accurate to a few dozen metres anyway)
+    const dist=new Map(near); for(const e of out){ const dd=dist.get(e[0]); if(dd!=null&&dd<=AT_STOP) e[1]=0; }
+    // standing inside a terminal or tube station: every platform there counts as being there
+    for(const gs of new Set(near.filter(([s,dd])=>dd<=250).map(([s])=>searchIdx[stopGroup[s]]))){ if(!(gs.term||gs.tube)||gs.stops.length<2) continue;
+      const r=Math.max(...gs.stops.map(s=>Math.hypot(SX[s]-gs.x,SY[s]-gs.y)))+AT_STOP;
+      if(Math.hypot(p.x-gs.x,p.y-gs.y)<=r){ for(const st of gs.stops){ const e=out.find(e=>e[0]===st); if(e) e[1]=0; else out.push([st,0]); } } }
     return out; };
   const os=access(o), ds=access(d);
   const day=dayType(q.date).k, pday=dayType(prevDate(q.date)).k;
@@ -1069,7 +1168,7 @@ function plan(laterFrom){
   const score= PREF==='fast'? base
     : PREF==='xfer'? (it=>(it.walkOnly?0:Math.max(0,it.rides-1))*100000+base(it)+it.walk*0.2)
     : PREF==='walk'? (it=>Math.round(it.walk/120)*100000+base(it))
-    : (it=>base(it)+Math.max(0,it.rides-1)*300+it.walk*0.3);
+    : (it=>base(it)+Math.max(0,it.rides-1)*300+it.walk*0.3+(it.walkOnly?0:Math.max(0,itinFare(it).paid-1)*480));
   // walking the whole way: first for short distances, and buses that barely beat it are not worth it
   const wo=list.find(i=>i.walkOnly);
   if(wo){ const gain=it=> arrive? (it.start-wo.start) : (wo.end-it.end);      // seconds saved by taking the bus
@@ -1079,42 +1178,44 @@ function plan(laterFrom){
     else if(PREF==='walk' && list.length>1) list=list.filter(i=>!i.walkOnly || wd<=15*60); }
   list.sort((a,b)=>(b.top?1:0)-(a.top?1:0) || score(a)-score(b)); list=list.slice(0,8);
   // labels
-  const tr=list.filter(i=>!i.walkOnly);
-  if(tr.length){ const f=arrive? tr.reduce((a,b)=>b.start>a.start?b:a) : tr.reduce((a,b)=>b.end<a.end?b:a); f.tag=arrive?'Latest departure':'Fastest';
-    const m=Math.min(...tr.map(i=>i.rides)); const fe=tr.filter(i=>i.rides===m).reduce((a,b)=>b.end<a.end?b:a); if(!fe.tag && tr.some(i=>i.rides>m)) fe.tag='Fewest transfers';
-    const lw=tr.reduce((a,b)=>b.walk<a.walk?b:a); if(!lw.tag && tr.some(i=>i.walk>lw.walk+120)) lw.tag='Least walking'; }
-  if(wo&&list.includes(wo)&&wo.top) wo.tag='Just walk';
+  const trs=list.filter(i=>!i.walkOnly);
+  if(trs.length){ const f=arrive? trs.reduce((a,b)=>b.start>a.start?b:a) : trs.reduce((a,b)=>b.end<a.end?b:a); f.tag=tr(arrive?'Latest departure':'Fastest');
+    const m=Math.min(...trs.map(i=>i.rides)); const fe=trs.filter(i=>i.rides===m).reduce((a,b)=>b.end<a.end?b:a); if(!fe.tag && trs.some(i=>i.rides>m)) fe.tag=tr('Fewest transfers');
+    const lw=trs.reduce((a,b)=>b.walk<a.walk?b:a); if(!lw.tag && trs.some(i=>i.walk>lw.walk+120)) lw.tag=tr('Least walking'); }
+  if(wo&&list.includes(wo)&&wo.top) wo.tag=tr('Just walk');
   state.itins=list; state.sel=list.length?0:-1; state.view='list'; state.stopSel=null; state.expanded=null; state.t0=t0; state.arriveBy=T; state.qdate=q.date;
   renderResults(); if(state.sel>=0) fitItin();
 }
 function fitItin(){ const it=state.itins[state.sel]; state.reveal={it,t:performance.now()+260}; const pts=[]; it.legs.forEach(l=>pts.push(...legPoints(l))); fitTo(pts); }
 function lineChip(ri){ const r=D.routes[ri]; return `<span class="chip" style="background:${r[2]};color:${r[4]||'#fff'}">${esc(r[0])}</span>`; }
 function itinChips(it){ return it.legs.filter(l=>(l.type==='ride'&&!l.cont)||(l.type==='walk'&&!l.hide&&l.dur>=120)).map(l=> l.type==='ride'? `<span class="cg">${lineChip(D.pats[l.p].route)}<span class="lname">${esc(D.routes[D.pats[l.p].route][1])}</span></span>` : `<span class="chip walk">🚶 ${Math.round(l.dur/60)}</span>`).join('<span class="arrow">›</span>'); }
-function itinMeta(it){ const tx=it.rides>1?(it.rides-1)+' transfer'+(it.rides>2?'s':''):(it.rides===1?'direct':''); const w=Math.round((it.walk||0)/60); return [durTxt(it.end-it.start),tx,w?w+' min walk':''].filter(Boolean).join(' · '); }
+function itinMeta(it){ const tx=it.rides>1?tr(it.rides>2?'{n} transfers':'{n} transfer',{n:it.rides-1}):(it.rides===1?tr('direct'):''); const w=Math.round((it.walk||0)/60); return [durTxt(it.end-it.start),tx,w?tr('{n} min walk',{n:w}):'',it.walkOnly?'':fareShort(it)].filter(Boolean).join(' · '); }
 function renderResults(){ saveSoon();
   const b=$('body');
-  if(!state.itins.length){ b.innerHTML=state.arriveBy!=null?`<div class="msg">No trip found that arrives by ${fmt(state.arriveBy)} on this day. Try a later arrival time.</div>`:`<div class="msg">No bus connection found from ${fmt(state.t0)} on this day. Try a later time, or a start or destination closer to a bus stop (within ${MAX_ACCESS} m).</div>`; draw(); return; }
+  if(!state.itins.length){ b.innerHTML=state.arriveBy!=null?`<div class="msg">${tr('No trip found that arrives by {t} on this day. Try a later arrival time.',{t:fmt(state.arriveBy)})}</div>`:`<div class="msg">${tr('No bus connection found from {t} on this day. Try a later time, or a start or destination closer to a bus stop (within {m} m).',{t:fmt(state.t0),m:ACC?600:MAX_ACCESS})}</div>`; draw(); return; }
   if(state.view==='detail'){ const it=state.itins[state.sel];
-    b.innerHTML=`<div class="dtop"><button class="btn ghost mini" id="back">← All options</button></div>
-      <div class="opt sel nohover"><div class="top"><span class="tt">${fmt(it.start)} → ${fmt(it.end)}</span>${it.tag?`<span class="otag">${it.tag}</span>`:''}<span class="lvpill" id="lvp" ${live.ok&&live.key?'':'hidden'}><i></i>Live</span></div><div class="dur" style="margin-top:2px">${itinMeta(it)}</div><div class="chips">${itinChips(it)}</div>${legsHTML(it)}</div>
-      <div class="foot">Times are URBS scheduled times${LIVE_URL?'; <b>Live</b> lines use the buses’ GPS positions, updated every 15 s':''}. Times between URBS timing points are estimated from distance, and buses can run early or late in traffic.</div>`;
+    b.innerHTML=`<div class="dtop"><button class="btn ghost mini" id="back">${tr('← All options')}</button></div>
+      <div class="opt sel nohover"><div class="top"><span class="tt">${fmt(it.start)} → ${fmt(it.end)}</span>${it.tag?`<span class="otag">${it.tag}</span>`:''}<span class="lvpill" id="lvp" ${live.ok&&live.key?'':'hidden'}><i></i>${tr('Live')}</span></div><div class="dur" style="margin-top:2px">${itinMeta(it)}</div><div class="chips">${itinChips(it)}</div>${alertHTML(it)}${legsHTML(it)}${it.walkOnly?'':`<div class="fare">${esc(fareNote(it))}</div>`}</div>
+      <div class="foot">${tr(LIVE_URL?'Times are URBS scheduled times; <b>Live</b> lines use the buses’ GPS positions, updated every 15 s. Times between URBS timing points are estimated from distance, and buses can run early or late in traffic.':'Times are URBS scheduled times. Times between URBS timing points are estimated from distance, and buses can run early or late in traffic.')}</div>`;
     if(state.anim==='in'){ b.firstElementChild&&[...b.children].forEach(c=>c.classList.add('slideIn')); state.anim=null; }
     $('back').onclick=()=>{ state.view='list'; state.anim='back'; renderResults(); };
+    if($('alertBtn')) $('alertBtn').onclick=()=>setAlert(it); alertBoxFill();
     b.querySelectorAll('.stopsBtn').forEach(btn=>btn.onclick=()=>{ const k=+btn.dataset.k; if(!state.openLegs) state.openLegs=new Set(); state.openLegs.has(k)?state.openLegs.delete(k):state.openLegs.add(k); const st=b.scrollTop; renderResults(); b.scrollTop=st; });
     draw(); return; }
-  const prefBar=`<div class="prefs">${PREFS.map(([k,l])=>`<button class="pchip ${k===PREF?'on':''}" data-p="${k}">${l}</button>`).join('')}</div>`;
-  b.innerHTML=prefBar+`<div class="lhint">${state.itins.length} option${state.itins.length>1?'s':''}${state.arriveBy!=null?' arriving by '+fmt(state.arriveBy):''} · tap one for details</div>`+state.itins.map((it,i)=>{
+  const prefBar=`<div class="prefs">${PREFS.map(([k,l])=>`<button class="pchip ${k===PREF?'on':''}" data-p="${k}">${l}</button>`).join('')}<button class="pchip acc ${ACC?'on':''}" id="accChip" title="${tr('Wheelchair or reduced mobility: slower walking, more time to transfer, shorter walks')}">♿ ${tr('Accessible')}</button></div>`;
+  b.innerHTML=prefBar+`<div class="lhint">${tr(state.itins.length>1?'{n} options · tap one for details':'{n} option · tap one for details',{n:state.itins.length}).replace(' · ',(state.arriveBy!=null?tr(' arriving by {t}',{t:fmt(state.arriveBy)}):'')+' · ')}</div>`+state.itins.map((it,i)=>{
     const firstRide=it.legs.find(l=>l.type==='ride');
     return `<div class="opt ${i===state.sel?'sel':''}" data-i="${i}" style="--i:${i}"><div class="top"><span class="tt">${fmt(it.start)} → ${fmt(it.end)}</span>${it.tag?`<span class="otag">${it.tag}</span>`:''}</div>
       <div class="dur" style="margin-top:2px">${itinMeta(it)}</div>
-      <div class="chips">${itinChips(it)}</div>${firstRide?`<div class="next">Bus leaves ${esc(SNAME[D.pats[firstRide.p].stops[firstRide.fromPos]])} at ${fmt(firstRide.dep)}</div>`:'<div class="next">Walk the whole way</div>'}
-      <div class="go">Details ›</div></div>`;
-  }).join('') + `<div class="more"><button class="btn ghost" id="earlier">Earlier</button><button class="btn ghost" id="later">Later departures</button></div>`;
+      <div class="chips">${itinChips(it)}</div>${firstRide?`<div class="next">${tr('Bus leaves {s} at {t}',{s:esc(SNAME[D.pats[firstRide.p].stops[firstRide.fromPos]]),t:fmt(firstRide.dep)})}</div>`:`<div class="next">${tr('Walk the whole way')}</div>`}
+      <div class="go">${tr('Details ›')}</div></div>`;
+  }).join('') + `<div class="more"><button class="btn ghost" id="earlier">${tr('Earlier')}</button><button class="btn ghost" id="later">${tr('Later departures')}</button></div>`;
   b.querySelectorAll('.opt').forEach(el=>{
     el.onclick=()=>{ state.sel=+el.dataset.i; state.view='detail'; state.anim='in'; state.openLegs=new Set(); renderResults(); $('body').scrollTop=0; fitItin(); };
     el.onmouseenter=()=>{ if(state.view!=='list')return; state.sel=+el.dataset.i; b.querySelectorAll('.opt').forEach(o=>o.classList.toggle('sel',o===el)); draw(); };
   });
-  b.querySelectorAll('.pchip').forEach(c=>c.onclick=()=>{ PREF=c.dataset.p; try{ localStorage.setItem('rc-pref',PREF); }catch(e){} plan(state.arriveBy!=null?null:state.t0); });
+  $('accChip').onclick=()=>{ ACC=!ACC; try{ localStorage.setItem('rc-acc',ACC?'1':'0'); }catch(e){} plan(state.arriveBy!=null?null:state.t0); };
+  b.querySelectorAll('.pchip[data-p]').forEach(c=>c.onclick=()=>{ PREF=c.dataset.p; try{ localStorage.setItem('rc-pref',PREF); }catch(e){} plan(state.arriveBy!=null?null:state.t0); });
   if(state.anim==='back'){ [...b.children].forEach(c=>c.classList.add('slideBack')); b.querySelectorAll('.opt').forEach(o=>o.style.animation='none'); state.anim=null; }
   $('later').onclick=()=>{ const f=state.itins.filter(it=>!it.walkOnly).sort((a,b)=>a.start-b.start)[0]; plan(f? f.start+60 : state.t0+600); };
   $('earlier').onclick=()=>{ plan(Math.max(0,state.t0-30*60)); };
@@ -1132,7 +1233,7 @@ function legsHTML(it){
       const to=l.to==='dest'? state.to.label : SNAME[l.to];
       const from=l.from==='orig'? state.from.label : SNAME[l.from];
       const same=from===to; const wp=legPoints(l); const m=Math.round(((wp&&wp.len)||l.dur*WALK/DETOUR)/10)*10;
-      h+=`<div class="leg"><div class="t">${fmt(l.start)}</div><div class="bar walk" style="--c:var(--walk)"></div><div class="d"><b>${l.from==='orig'?esc(from):(same?'Change platform':'Walk')}</b><small>🚶 ${same?'Inside '+esc(to)+', ':'Walk '}${Math.max(1,Math.round(l.dur/60))} min${m>=20&&!same?` (~${m} m) to ${esc(to)}`:''}</small></div></div>`;
+      h+=`<div class="leg"><div class="t">${fmt(l.start)}</div><div class="bar walk" style="--c:var(--walk)"></div><div class="d"><b>${l.from==='orig'?esc(dl(from)):(same?tr('Change platform'):tr('Walk'))}</b><small>🚶 ${same?tr('Inside {s}, ',{s:esc(to)}):tr('Walk ')}${Math.max(1,Math.round(l.dur/60))} min${m>=20&&!same?tr(' (~{m} m) to {s}',{m,s:esc(dl(to))}):''}</small></div></div>`;
     } else {
       if(l.cont) return;                                   // merged into the ride it continues
       // this ride plus any "same bus continues" segments that follow it
@@ -1143,29 +1244,34 @@ function legsHTML(it){
       const n=mids.length+1, dur=Math.round((last.arr-l.dep)/60);
       const others=nextTrips(P,l.day,l.fromPos,l.dep+60,3).map(fmt).join(', ');
       const open=state.openLegs&&state.openLegs.has(i);
-      h+=`<div class="leg"><div class="t">${fmt(l.dep)}</div><div class="bar" style="--c:${r[2]}"></div><div class="d"><b>${esc(SNAME[P.stops[l.fromPos]])}</b><small>${lineChip(P.route)} ${esc(r[1])} → ${esc(PL.head)}</small>${l.wait>60?`<small>Wait ${Math.round(l.wait/60)} min${others?' · next buses '+others:''}</small>`:(others?`<small>Next buses ${others}</small>`:'')}
-        <small class="lvrow" data-live="${i}">${live.ok?liveText(i):''}</small><button class="stopsBtn" data-k="${i}">${open?'▾':'▸'} ${n} stop${n>1?'s':''} · ${dur} min</button></div></div>`;
+      h+=`<div class="leg"><div class="t">${fmt(l.dep)}</div><div class="bar" style="--c:${r[2]}"></div><div class="d"><b>${esc(SNAME[P.stops[l.fromPos]])}</b><small>${lineChip(P.route)} ${esc(r[1])} → ${esc(PL.head)}</small>${ACC&&r[5]?`<small>♿ ${tr(r[5]==='R'?'Electric ramp on this line':r[5]==='E'?'Wheelchair lift on this line':'Lift or electric ramp on this line')}</small>`:''}${l.wait>60?`<small>${tr('Wait {n} min',{n:Math.round(l.wait/60)})}${others?tr(' · next buses {x}',{x:others}):''}</small>`:(others?`<small>${tr('Next buses {x}',{x:others})}</small>`:'')}
+        <small class="lvrow" data-live="${i}">${live.ok?liveText(i):''}</small><button class="stopsBtn" data-k="${i}">${open?'▾':'▸'} ${tr(n>1?'{n} stops · {m} min':'{n} stop · {m} min',{n,m:dur})}</button></div></div>`;
       if(open) for(const m of mids) h+=`<div class="leg mid"><div class="t">${fmt(m.t)}</div><div class="bar" style="--c:${r[2]}"></div><div class="d">${esc(SNAME[m.s])}</div></div>`;
-      h+=`<div class="leg"><div class="t">${fmt(last.arr)}</div><div class="bar end" style="--c:${r[2]}"></div><div class="d"><b>Get off at ${esc(SNAME[PL.stops[last.toPos]])}</b></div></div>`;
+      h+=`<div class="leg"><div class="t">${fmt(last.arr)}</div><div class="bar end" style="--c:${r[2]}"></div><div class="d"><b>${tr('Get off at {s}',{s:esc(SNAME[PL.stops[last.toPos]])})}</b></div></div>`;
     }
   });
-  const lastW=[...L].reverse().find(l=>!l.hide); if(!(lastW&&lastW.type==='walk'&&lastW.to==='dest'&&lastW.dur<45)) h+=`<div class="leg"><div class="t">${fmt(it.end)}</div><div class="bar end" style="--c:#c0392b"></div><div class="d"><b>${esc(state.to.label)}</b></div></div></div>`;
+  const lastW=[...L].reverse().find(l=>!l.hide); if(!(lastW&&lastW.type==='walk'&&lastW.to==='dest'&&lastW.dur<45)) h+=`<div class="leg"><div class="t">${fmt(it.end)}</div><div class="bar end" style="--c:#c0392b"></div><div class="d"><b>${esc(dl(state.to.label))}</b></div></div></div>`;
   return h;
 }
+function nextTripsJ(P,day,pos,t,n){ const T=P.T[day]; const out=[]; for(let i=0;i<T.st.length;i++){ const tt=T.tm[i*T.L+pos]; if(tt>=t) out.push([tt,i]);} out.sort((a,b)=>a[0]-b[0]); return out.slice(0,n); }
 function nextTrips(P,day,pos,t,n){ const T=P.T[day]; const out=[]; for(let i=0;i<T.st.length;i++){ const tt=T.tm[i*T.L+pos]; if(tt>=t) out.push(tt);} out.sort((a,b)=>a-b); return out.slice(0,n); }
 
 /* ================= live buses (URBS GPS, through the Rota Curitiba relay) ================= */
 const LIVE_DEFAULT='https://rota-curitiba.arthurpims.workers.dev';
 let LIVE_URL=LIVE_DEFAULT; try{ const q=new URLSearchParams(location.search).get('live'); if(q!=null){ if(q) localStorage.setItem('rc-live',q); else localStorage.removeItem('rc-live'); } LIVE_URL=(localStorage.getItem('rc-live')||LIVE_DEFAULT).replace(/\/+$/,''); }catch(e){}
 const live={buses:new Map(),timer:null,busy:false,ok:false,warm:false,fails:0,key:'',legs:new Map(),hist:new Map(),chk:0};
-function liveItin(){ if(!LIVE_URL||document.hidden||state.sel<0||state.stopSel||!D) return null; const it=state.itins[state.sel]; if(!it||!it.legs.some(l=>l.type==='ride')) return null;
-  const n=nowSP(); if(state.qdate&&state.qdate!==n.date) return null; if(it.end<n.sec-300||it.start>n.sec+90*60) return null; return it; }
-function liveSync(){ const it=liveItin(); const key=it?[...new Set(it.legs.filter(l=>l.type==='ride').map(l=>D.routes[D.pats[l.p].route][0]))].join(','):'';
+function liveCtx(){ if(!LIVE_URL||document.hidden||!D) return null; const n=nowSP();
+  if(state.stopSel&&state.stopSel.deps){ const S=state.stopSel; if(S.date!==n.date||Math.abs(S.t0-n.sec)>20*60||!S.deps.length) return null; return {kind:'stop',S,key:[...new Set(S.deps.map(d=>D.routes[d.P.route][0]))].slice(0,40).join(',')}; }
+  if(state.sel<0||state.stopSel) return null; const it=state.itins[state.sel]; if(!it||!it.legs.some(l=>l.type==='ride')) return null;
+  if(state.qdate&&state.qdate!==n.date) return null; if(it.end<n.sec-300||it.start>n.sec+90*60) return null;
+  return {kind:'itin',it,key:[...new Set(it.legs.filter(l=>l.type==='ride').map(l=>D.routes[D.pats[l.p].route][0]))].join(',')}; }
+function liveItin(){ const c=liveCtx(); return c&&c.kind==='itin'?c.it:null; }
+function liveSync(){ const c=liveCtx(); const key=c?c.kind+':'+c.key:'';
   if(key!==live.key){ live.key=key; live.buses.clear(); live.legs.clear(); live.hist.clear(); live.ok=false; live.fails=0; clearTimeout(live.timer); live.timer=null; liveDOM(); if(key) liveTick(); else draw(); }
-  else if(key){ if(live.it!==it){ liveMatch(); liveDOM(); } if(!live.timer&&!live.busy) liveTick(); } }
+  else if(key){ const tgt=c.kind==='itin'?c.it:c.S; if(live.tgt!==tgt){ liveMatch(); liveDOM(); } if(!live.timer&&!live.busy) liveTick(); } }
 async function liveTick(){ live.timer=null; const key=live.key; if(!key) return; live.busy=true;
   try{ const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),8000);
-    const r=await fetch(LIVE_URL+'/live?l='+encodeURIComponent(key),{signal:ctl.signal,cache:'no-store'}); clearTimeout(to); if(!r.ok) throw new Error(r.status); const j=await r.json();
+    const r=await fetch(LIVE_URL+'/live?l='+encodeURIComponent(key.split(':')[1]),{signal:ctl.signal,cache:'no-store'}); clearTimeout(to); if(!r.ok) throw new Error(r.status); const j=await r.json();
     if(key!==live.key) return;
     live.ok=!!j.ok; live.warm=!!j.warm; live.fails=0;
     const seen=new Set(), now=performance.now();
@@ -1174,9 +1280,9 @@ async function liveTick(){ live.timer=null; const key=live.key; if(!key) return;
       else if(Math.hypot(b.x-x,b.y-y)>3){ const c=busPos(b,now); b.fx=c[0]; b.fy=c[1]; if(Math.hypot(x-b.x,y-b.y)>15) b.ang=Math.atan2(y-b.y,x-b.x); b.x=x; b.y=y; b.t0=now; }
       Object.assign(b,{line,dthr,st,sent,dest,dtime}); }
     for(const id of [...live.buses.keys()]) if(!seen.has(id)) live.buses.delete(id);
-    liveMatch(); liveDOM(); draw();
+    liveMatch(); liveDOM(); alertLive(); draw();
   }catch(e){ if(key===live.key){ live.fails++; if(live.fails>=3&&live.ok){ live.ok=false; live.legs.clear(); liveDOM(); draw(); } } }
-  finally{ live.busy=false; if(live.key===key&&liveItin()) live.timer=setTimeout(liveTick, live.ok&&!live.warm?8000:15000); } }
+  finally{ live.busy=false; if(live.key===key&&liveCtx()) live.timer=setTimeout(liveTick, live.ok&&!live.warm?8000:15000); } }
 function busPos(b,now){ const k=b.t0?Math.min(1,(now-b.t0)/2500):1; if(k<1) draw(); const e=k<1?ease(k):1; return [b.fx+(b.x-b.fx)*e, b.fy+(b.y-b.fy)*e]; }
 function gpsAge(dthr,n){ const m=/^(\d\d):(\d\d)/.exec(dthr||''); if(!m) return 0; return ((n-(+m[1]*3600+ +m[2]*60))%86400+86400)%86400; }
 // where a point lies along a pattern's stops (fractional stop position), searching positions a..b
@@ -1188,41 +1294,50 @@ const DIRSTOP=new Set(['terminal','rua','av','avenida','praca','estacao','tubo',
 function dirHint(P,b,f){ const w=(norm(b.dest||'').match(/[a-z0-9]+/g)||[]).filter(x=>x.length>1&&!DIRSTOP.has(x)); if(!w.length) return null;
   let ahead=' '+norm(P.head||'')+' '; for(let i=Math.floor(f);i<P.stops.length;i++) ahead+=norm(SNAME[P.stops[i]])+' ';
   return w.filter(x=>ahead.includes(' '+x+' ')||ahead.includes(' '+x+',')).length/w.length>=0.6; }
-function liveMatch(){ live.legs.clear(); const it=liveItin(); live.it=it; for(const b of live.buses.values()) b.rel=null; if(!it) return; const n=nowSP().sec;
-  it.legs.forEach((l,li)=>{ if(l.type!=='ride'||l.cont) return; const P=D.pats[l.p], code=D.routes[P.route][0], T=P.T[l.day]; let best=null;
-    const others=D.pats.map((Q,qi)=>qi).filter(qi=>qi!==l.p&&D.pats[qi].route===P.route&&D.pats[qi].head!==P.head);
-    for(const b of live.buses.values()){ if(b.line!==code||gpsAge(b.dthr,n)>330) continue;
-      // anywhere on this ride's pattern → draw it highlighted on the map
-      const whole=projStops(P,b.x,b.y,0,P.stops.length-1); if(!whole||whole.d>130) continue;
-      // direction: going backwards along the pattern, or clearly heading to the other direction's stops → not this one
-      const hk=b.id+'|'+l.p, h=live.hist.get(hk); if(!h||h.x!==b.x||h.y!==b.y) live.hist.set(hk,{f:whole.f,x:b.x,y:b.y,pf:h?h.f:null});
-      const pf=live.hist.get(hk).pf; if(pf!=null&&whole.f<pf-0.3) continue;
-      const hint=dirHint(P,b,whole.f);
-      if(hint===false&&pf==null&&others.some(qi=>{ const Q=D.pats[qi], pr=projStops(Q,b.x,b.y,0,Q.stops.length-1); return pr&&pr.d<130&&dirHint(Q,b,pr.f); })) continue;
-      if(!b.rel) b.rel={col:routeColor(P.route),txt:code,mine:false};
-      if(whole.f>l.fromPos+0.05) continue;                      // already past the boarding stop
-      const pr=l.fromPos>0?projStops(P,b.x,b.y,0,l.fromPos):{f:0,d:whole.d}; if(!pr||pr.d>130) continue;
-      // which scheduled trip is this bus running? the one due here closest to now (URBS status breaks ties)
-      let bj=-1,bc=1e9,bd=0; for(let j=0;j<T.st.length;j++){ const d=n-tAt(P,l.day,j,pr.f); if(Math.abs(d)>25*60) continue; const c=Math.abs(d)+(b.st==='late'&&d<0?400:0)+(b.st==='early'&&d>0?400:0)+(b.st==='ok'&&Math.abs(d)>240?300:0); if(c<bc){bc=c;bj=j;bd=d;} }
-      if(bj<0) continue;
-      const eta=Math.max(n,tripTime(P,l.day,bj,l.fromPos)+bd), mine=bj===l.trip;
-      const c={b,eta,delay:bd,mine,trip:bj};
-      if(!best||(mine&&!best.mine)||(mine===best.mine&&eta<best.eta)) best=c; }
+// live buses heading for position `pos` of pattern pi: [{b, eta, delay, trip}] (marks them for the map)
+function liveCands(pi,pos,day,n,col,maxF=Infinity){ const P=D.pats[pi], code=D.routes[P.route][0], T=P.T[day], out=[];
+  const others=live.oth.get(pi)||(live.oth.set(pi,D.pats.map((Q,qi)=>qi).filter(qi=>qi!==pi&&D.pats[qi].route===P.route&&D.pats[qi].head!==P.head)),live.oth.get(pi));
+  for(const b of live.buses.values()){ if(b.line!==code||gpsAge(b.dthr,n)>330) continue;
+    const whole=projStops(P,b.x,b.y,0,P.stops.length-1); if(!whole||whole.d>130) continue;
+    // direction: going backwards along the pattern, or clearly heading to the other direction's stops → not this one
+    const hk=b.id+'|'+pi, h=live.hist.get(hk); if(!h||h.x!==b.x||h.y!==b.y) live.hist.set(hk,{f:whole.f,x:b.x,y:b.y,pf:h?(h.x!==b.x||h.y!==b.y?h.f:h.pf):null});
+    const pf=live.hist.get(hk).pf; if(pf!=null&&whole.f<pf-0.3) continue;
+    const hint=dirHint(P,b,whole.f);
+    if(hint===false&&pf==null&&others.some(qi=>{ const Q=D.pats[qi], pr=projStops(Q,b.x,b.y,0,Q.stops.length-1); return pr&&pr.d<130&&dirHint(Q,b,pr.f); })) continue;
+    if(whole.f>pos+0.05){ if(col&&!b.rel&&whole.f<=maxF) b.rel={col,txt:code,mine:false}; continue; }   // already past this stop
+    const pr=pos>0?projStops(P,b.x,b.y,0,pos):{f:0,d:whole.d}; if(!pr||pr.d>130) continue;
+    if(col&&!b.rel) b.rel={col,txt:code,mine:false};
+    // which scheduled trip is this bus running? the one due here closest to now (URBS status breaks ties)
+    let bj=-1,bc=1e9,bd=0; for(let j=0;j<T.st.length;j++){ const d=n-tAt(P,day,j,pr.f); if(Math.abs(d)>25*60) continue; const c=Math.abs(d)+(b.st==='late'&&d<0?400:0)+(b.st==='early'&&d>0?400:0)+(b.st==='ok'&&Math.abs(d)>240?300:0); if(c<bc){bc=c;bj=j;bd=d;} }
+    if(bj<0) continue;
+    if(pr.f<0.05&&bd<0) bd=0;            // parked at the start of the line: waiting to leave on time, not early
+    out.push({b,eta:Math.max(n,tripTime(P,day,bj,pos)+bd),delay:bd,trip:bj}); }
+  return out; }
+function liveMatch(){ live.legs.clear(); live.oth=live.oth||new Map(); const c=liveCtx(); live.tgt=c?(c.kind==='itin'?c.it:c.S):null; for(const b of live.buses.values()) b.rel=null; if(!c) return; const n=nowSP().sec;
+  if(c.kind==='stop'){ c.S.deps.forEach((d,k)=>{ const cs=liveCands(d.pi,d.pos,d.day,n,null); const m=cs.find(x=>x.trip===d.j); if(m){ live.legs.set('d'+k,m); if(!m.b.rel) m.b.rel={col:routeColor(d.P.route),txt:D.routes[d.P.route][0],mine:false}; } }); return; }
+  c.it.legs.forEach((l,li)=>{ if(l.type!=='ride'||l.cont) return; let best=null;
+    for(const x of liveCands(l.p,l.fromPos,l.day,n,routeColor(D.pats[l.p].route),l.toPos)){ x.mine=x.trip===l.trip; if(!best||(x.mine&&!best.mine)||(x.mine===best.mine&&x.eta<best.eta)) best=x; }
     if(best){ live.legs.set(li,best); if(best.mine&&best.b.rel) best.b.rel.mine=true; } });
 }
 function liveText(li){ const c=live.legs.get(li); if(!c) return ''; const n=nowSP().sec, l=state.itins[state.sel].legs[li];
-  const mins=Math.max(0,Math.round((c.eta-n)/60)), when=mins<=0?'arriving now':`in ${mins} min (${fmt(c.eta)})`;
-  const dm=Math.round(c.delay/60), st=Math.abs(dm)<=1?'on time':dm>0?`${dm} min late`:`${-dm} min early`, cls=Math.abs(dm)<=1?'':dm>0?' late':' early';
-  if(c.mine) return `<span class="lv${cls}"><i></i>Live · your bus ${when} · ${st}</span>`;
-  if(c.eta<l.dep-60) return `<span class="lv${cls}"><i></i>Live · an earlier bus ${when}</span>`;
-  return `<span class="lv${cls}"><i></i>Live · next tracked bus ${when} · ${st}</span>`; }
+  const mins=Math.max(0,Math.round((c.eta-n)/60)), when=mins<=0?tr('arriving now'):tr('in {m} min ({t})',{m:mins,t:fmt(c.eta)});
+  const dm=Math.round(c.delay/60), st=delayTxt(dm), cls=Math.abs(dm)<=1?'':dm>0?' late':' early';
+  if(c.mine) return `<span class="lv${cls}"><i></i>${tr('Live · your bus {w} · {st}',{w:when,st})}</span>`;
+  if(c.eta<l.dep-60) return `<span class="lv${cls}"><i></i>${tr('Live · an earlier bus {w}',{w:when})}</span>`;
+  return `<span class="lv${cls}"><i></i>${tr('Live · next tracked bus {w} · {st}',{w:when,st})}</span>`; }
+function delayTxt(dm){ return Math.abs(dm)<=1?tr('on time'):dm>0?tr('{m} min late',{m:dm}):tr('{m} min early',{m:-dm}); }
+function liveDep(k){ const c=live.legs.get('d'+k); if(!c||!live.ok) return ''; const n=nowSP().sec, m=Math.max(0,Math.round((c.eta-n)/60)), dm=Math.round(c.delay/60);
+  return `<span class="lv${Math.abs(dm)<=1?'':dm>0?' late':' early'}"><i></i>${m<=0?tr('now'):m+' min'}</span><small class="lvd">${delayTxt(dm)}</small>`; }
 function liveDOM(){ const b=$('body'); if(!b) return; b.querySelectorAll('[data-live]').forEach(el=>{ el.innerHTML=live.ok?liveText(+el.dataset.live):''; });
+  b.querySelectorAll('[data-dep]').forEach(el=>{ const h=liveDep(+el.dataset.dep); el.innerHTML=h||el.dataset.sched; el.classList.toggle('islive',!!h); });
   const p=$('lvp'); if(p) p.hidden=!(live.ok&&live.key); }
 function drawLive(){ if(!live.key||!live.ok) return; const now=performance.now();
   ctx.font='700 10px Inter,sans-serif'; ctx.textBaseline='middle';
   const list=[...live.buses.values()].filter(b=>b.rel).sort((a,b)=>(a.rel.mine?1:0)-(b.rel.mine?1:0));
-  for(const b of list){ const [x,y]=busPos(b,now); const [px,py]=w2s(x,y); if(px<-30||px>W+30||py<-30||py>H+30) continue;
+  const placed=[];
+  for(const b of list.reverse()){ const [x,y]=busPos(b,now); const [px,py]=w2s(x,y); if(px<-30||px>W+30||py<-30||py>H+30) continue;
     const r=b.rel, w=Math.max(30,ctx.measureText(r.txt).width+22), h=18;
+    if(!r.mine&&placed.some(q=>Math.abs(q[0]-px)<w*0.8&&Math.abs(q[1]-py)<h*0.9)) continue; placed.push([px,py]);
     if(r.mine){ const ph=(now%1600)/1600; draw(); ctx.globalAlpha=0.45*(1-ph); ctx.fillStyle=r.col; ctx.beginPath(); ctx.arc(px,py,12+ph*16,0,7); ctx.fill(); ctx.globalAlpha=1; }
     // heading notch
     if(b.ang!=null){ const a=-b.ang, cx=px+Math.cos(a)*(w/2+3), cy=py+Math.sin(a)*(h/2+3); ctx.fillStyle=MS.ink; ctx.beginPath(); ctx.moveTo(cx+Math.cos(a)*5,cy+Math.sin(a)*5); ctx.lineTo(cx+Math.cos(a+2.3)*5,cy+Math.sin(a+2.3)*5); ctx.lineTo(cx+Math.cos(a-2.3)*5,cy+Math.sin(a-2.3)*5); ctx.closePath(); ctx.fill(); }
@@ -1232,6 +1347,63 @@ function drawLive(){ if(!live.key||!live.ok) return; const now=performance.now()
     const gx=px-w/2+5, gy=py-4; ctx.fillStyle='#fff'; rr_(gx,gy,8,8,2); ctx.fill(); ctx.fillStyle=r.col; ctx.fillRect(gx+1.5,gy+1.5,5,2.5);
     ctx.fillStyle='#fff'; ctx.fillText(r.txt,gx+11,py+0.5); }
   ctx.textBaseline='alphabetic'; }
+
+/* ================= leave alerts =================
+   Cautious on purpose: the bus time is the EARLIER of the timetable and the live estimate (a late bus never
+   makes you leave later), the walk is counted 25 % slower than planned, and 2 more minutes are added. */
+const ALERT_SOON=5*60, WALK_PAD=1.25, ALERT_BUFFER=120;
+let alertSt=null; try{ alertSt=JSON.parse(localStorage.getItem('rc-alert')||'null'); if(alertSt&&alertSt.leave<Date.now()-20*60e3) alertSt=null; }catch(e){}
+function saveAlert(){ try{ alertSt?localStorage.setItem('rc-alert',JSON.stringify(alertSt)):localStorage.removeItem('rc-alert'); }catch(e){} }
+const epochAt=sec=>Date.now()+(sec-nowSP().sec)*1000;
+const fmtDown=sec=>fmt(Math.floor(sec/60)*60);   // leave times are rounded down, never up
+function leavePlan(it){ const li=it.legs.findIndex(l=>l.type==='ride'); if(li<0) return null; const l=it.legs[li], P=D.pats[l.p];
+  let walk=0; for(let i=0;i<li;i++){ const w=it.legs[i]; if(w.type==='walk') walk+=w.dur+(w.xfer?MIN_XFER:0); }
+  let bus=l.dep; const c=live.ok&&liveItin()===it&&live.legs.get(li); if(c&&c.eta<bus) bus=c.eta;
+  return {bus, walk, leave:bus-Math.ceil(walk*WALK_PAD)-ALERT_BUFFER, stop:SNAME[P.stops[l.fromPos]], line:D.routes[P.route][0]}; }
+function alertEligible(it){ if(!it||it.walkOnly||!it.legs.some(l=>l.type==='ride')) return false; const n=nowSP(); if(state.qdate&&state.qdate!==n.date) return false;
+  const lp=leavePlan(it); return lp&&lp.bus>n.sec+60&&lp.leave<n.sec+6*3600; }
+function alertTexts(a){ const t=fmtDown(a.bus), w=Math.max(1,Math.ceil(a.walk*WALK_PAD/60));
+  const body=a.walk>=45?tr('Walk {w} min to {stop} for the {line} at {t}.',{w,stop:a.stop,line:a.line,t}):tr('The {line} is due at {stop} at {t}.',{stop:a.stop,line:a.line,t});
+  return [{tag:'soon',t:a.leave-ALERT_SOON*1000,title:tr('Leave in 5 min'),body},{tag:'leave',t:a.leave,title:tr('Time to leave'),body}]; }
+function alertHTML(it){ if(alertSt&&alertSt.sig===itinSig(it)+'|'+it.start){ return `<div class="alertBox" id="alertBox"></div>`; }
+  return alertEligible(it)?`<button class="btn ghost alertBtn" id="alertBtn">🔔 ${tr('Remind me when to leave')}</button>`:''; }
+function alertBoxFill(){ const el=$('alertBox'); if(!el||!alertSt) return; const m=Math.floor((alertSt.leave-Date.now())/60000);
+  const when=m<=0?`<b>${tr('Leave now')}</b>`:tr('Leave at <b>{t}</b> · in {m} min',{t:fmtDown(alertSt.leaveSec),m});
+  el.className='alertBox'+(m<=0?' now':m<=5?' soon':'');
+  el.innerHTML=`<span>🔔 ${when}<small>${alertSt.push?tr('You’ll get a notification, even with the screen locked.'):alertSt.hint?alertSt.hint:tr('Keep this page open to be alerted.')}</small></span><button class="ib" id="alertOff" title="${tr('Cancel the alert')}">✕</button>`;
+  $('alertOff').onclick=cancelAlert; }
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+async function setAlert(it){ const lp=leavePlan(it); if(!lp) return; const n=nowSP();
+  alertSt={id:(crypto.randomUUID?crypto.randomUUID():String(Math.random()).slice(2)+Date.now()).replace(/[^\w-]/g,''), sig:itinSig(it)+'|'+it.start, leave:epochAt(lp.leave), leaveSec:lp.leave, bus:lp.bus, walk:lp.walk, stop:lp.stop, line:lp.line, shown:{}, push:false, hint:''};
+  saveAlert(); renderResults(); alertTick();
+  // notifications even with the screen locked: needs a service worker and Web Push (on iPhone: only once added to the Home Screen)
+  const canPush='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&LIVE_URL;
+  if(!canPush){ if(isIOS&&!standalone()) alertSt.hint=tr('For an alert with the screen locked, add Rota Curitiba to your Home Screen (Share → Add to Home Screen), open it from there and set the alert again.'); saveAlert(); alertBoxFill(); return; }
+  try{
+    const perm=await Notification.requestPermission(); if(perm!=='granted'){ alertSt.hint=tr('Notifications are off, so keep this page open to be alerted.'); saveAlert(); alertBoxFill(); return; }
+    const reg=await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub){ const k=await (await fetch(LIVE_URL+'/vapid')).json(); sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64(k.key)}); }
+    alertSt.sub=sub.toJSON(); await pushAlert(); toast(tr('Alert set for {t}',{t:fmtDown(alertSt.leaveSec)}));
+  }catch(e){ console.warn('push',e); alertSt.hint=tr('Couldn’t set up notifications, so keep this page open to be alerted.'); saveAlert(); alertBoxFill(); } }
+function urlB64(s){ const p=s.replace(/-/g,'+').replace(/_/g,'/'); const b=atob(p+'==='.slice(0,(4-p.length%4)%4)); return Uint8Array.from(b,c=>c.charCodeAt(0)); }
+async function pushAlert(){ if(!alertSt||!alertSt.sub) return; const items=alertTexts(alertSt).filter(i=>i.t>Date.now()-30e3);
+  const r=await fetch(LIVE_URL+'/alert',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:alertSt.id,sub:alertSt.sub,items,url:location.href.split('?')[0]})});
+  const j=await r.json(); alertSt.push=!!j.ok; saveAlert(); alertBoxFill(); }
+function cancelAlert(){ if(alertSt&&alertSt.push&&LIVE_URL){ fetch(LIVE_URL+'/alert?id='+encodeURIComponent(alertSt.id),{method:'DELETE'}).catch(()=>{}); } alertSt=null; saveAlert(); renderResults(); }
+// live update: an early bus moves the alert earlier (never later)
+function alertLive(){ if(!alertSt) return; const it=state.itins[state.sel]; if(!it||alertSt.sig!==itinSig(it)+'|'+it.start) return; const lp=leavePlan(it); if(!lp) return;
+  const nl=epochAt(lp.leave); if(nl<alertSt.leave-30e3){ alertSt.leave=nl; alertSt.leaveSec=lp.leave; alertSt.bus=Math.min(alertSt.bus,lp.bus); alertSt.shown={}; saveAlert(); alertBoxFill();
+    toast(tr('Your bus is early: leave at {t}',{t:fmtDown(lp.leave)}),4000); if(alertSt.push) pushAlert().catch(()=>{}); } }
+function alertTick(){ clearTimeout(alertTick._t); if(!alertSt) return; const now=Date.now();
+  if(now>alertSt.leave+15*60e3){ alertSt=null; saveAlert(); return; }
+  for(const x of alertTexts(alertSt)){ if(now>=x.t&&!alertSt.shown[x.tag]&&now-x.t<10*60e3){ alertSt.shown[x.tag]=1; saveAlert();
+      if(!document.hidden){ toast(x.title+' — '+x.body,8000); try{ navigator.vibrate&&navigator.vibrate([300,120,300]); }catch(e){} }
+      else if(!alertSt.push&&'Notification' in window&&Notification.permission==='granted'){ navigator.serviceWorker&&navigator.serviceWorker.getRegistration().then(r=>r&&r.showNotification(x.title,{body:x.body,tag:x.tag,icon:'icon-192.png'})).catch(()=>{}); } } }
+  alertBoxFill(); alertTick._t=setTimeout(alertTick,10000); }
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) alertTick(); });
+setTimeout(alertTick,2000);
 
 /* ------- stop board ------- */
 function openStop(s,all,only,pats){
@@ -1244,8 +1416,9 @@ function openStop(s,all,only,pats){
   state.stopSel={stops:(platform||only!=null)?[tapped]:stops,routes,only,pats:pats?new Set(pats):null}; state.sel=-1;
   const q=queryTime(); const day=dayType(q.date).k; const t=q.sec;
   const deps=[];
-  for(const st of state.stopSel.stops){ const sp=stopPats[st]; for(let i=0;i<sp.length;i+=2){ const P=D.pats[sp[i]], pos=sp[i+1]; if(only!=null&&P.route!==only)continue; if(pats&&!pats.includes(sp[i]))continue; for(const tt of nextTrips(P,day,pos,t,only!=null?12:4)) deps.push({t:tt,P}); } }
+  for(const st of state.stopSel.stops){ const sp=stopPats[st]; for(let i=0;i<sp.length;i+=2){ const P=D.pats[sp[i]], pos=sp[i+1]; if(only!=null&&P.route!==only)continue; if(pats&&!pats.includes(sp[i]))continue; for(const [tt,j] of nextTripsJ(P,day,pos,t,only!=null?12:4)) deps.push({t:tt,P,pi:sp[i],pos,day,j}); } }
   deps.sort((a,b)=>a.t-b.t);
+  if(whenMode==='now'){ state.stopSel.deps=deps.slice(0,30); state.stopSel.date=q.date; state.stopSel.t0=t; }
   const b=$('body'); $('panel').classList.remove('collapsed');
   // header: the filtered line (with a button for the other direction), or the stop's lines as tappable boxes
   let otherDir=null;
@@ -1254,14 +1427,14 @@ function openStop(s,all,only,pats){
     for(const st of near){ for(const e of stopEntries(st)){ if(e.ri!==only||e.pats.some(p=>mine.has(p)))continue;
       if(Math.abs(Math.atan2(Math.sin(e.ang-myDir),Math.cos(e.ang-myDir)))>1.6){ otherDir={s:st,pats:e.pats}; break; } } if(otherDir)break; } }
   const headerLines=()=>{
-    if(only!=null){ const hd=pats?D.pats[pats[0]].head:''; return `<div class="lhead">${lineChip(only)} <b>${esc(D.routes[only][1])}</b>${hd?` <span style="color:var(--muted)">→ ${esc(hd)}</span>`:''}</div><div class="lbtns">${otherDir?'<button class="btn ghost mini" id="otherDir">⇄ Other direction</button>':''}<button class="btn ghost mini" id="clrLn">✕ All lines</button></div>`; }
+    if(only!=null){ const hd=pats?D.pats[pats[0]].head:''; return `<div class="lhead">${lineChip(only)} <b>${esc(D.routes[only][1])}</b>${hd?` <span style="color:var(--muted)">→ ${esc(hd)}</span>`:''}</div><div class="lbtns">${otherDir?`<button class="btn ghost mini" id="otherDir">${tr('⇄ Other direction')}</button>`:''}<button class="btn ghost mini" id="clrLn">${tr('✕ All lines')}</button></div>`; }
     const ents=platform?stopEntries(tapped):[].concat(...stops.map(stopEntries));
     const seen=new Set(); const list=ents.filter(e=>{ const k=e.ri+':'+e.pats[0]; if(seen.has(k))return false; seen.add(k); return true; });
-    return `<div class="lines">${list.map((e,n)=>`<span class="lpick" data-n="${n}">${lineChip(e.ri)}<span class="lname">${esc(D.routes[e.ri][1])} <span style="color:var(--muted)">→ ${esc(e.head)}</span></span></span>`).join('')}</div>`+(platform?'<div class="next"><a href="#" id="allPl" style="color:var(--accent)">show all platforms</a></div>':'');
+    return `<div class="lines">${list.map((e,n)=>`<span class="lpick" data-n="${n}">${lineChip(e.ri)}<span class="lname">${esc(D.routes[e.ri][1])} <span style="color:var(--muted)">→ ${esc(e.head)}</span></span></span>`).join('')}</div>`+(platform?`<div class="next"><a href="#" id="allPl" style="color:var(--accent)">${tr('show all platforms')}</a></div>`:'');
   };
   const pickList=only!=null?null:(()=>{ const ents=platform?stopEntries(tapped):[].concat(...stops.map(st=>stopEntries(st).map(e=>({...e,st})))); const seen=new Set(); return ents.filter(e=>{ const k=e.ri+':'+e.pats[0]; if(seen.has(k))return false; seen.add(k); return true; }); })();
-  b.innerHTML=`<div class="stophead"><h3>${esc(name)}</h3>${headerLines()}<div class="next">${dayType(q.date).label} · from ${fmt(t)}</div><div class="row"><button class="btn ghost" id="sf">Start here</button><button class="btn ghost" id="st">Go here</button></div></div>`+
-    (deps.length? deps.slice(0,30).map(d=>`<div class="dep">${lineChip(d.P.route)}<span class="h">${esc(D.routes[d.P.route][1])}<small>→ ${esc(d.P.head)}</small></span><span class="w">${fmt(d.t)}</span><span class="in">${Math.round((d.t-t)/60)} min</span></div>`).join('') : '<div class="msg">No more scheduled buses at this stop today.</div>');
+  b.innerHTML=`<div class="stophead"><h3>${esc(name)}</h3>${headerLines()}<div class="next">${dayType(q.date).label} · ${tr('from {t}',{t:fmt(t)})}</div><div class="row"><button class="btn ghost" id="sf">${tr('Start here')}</button><button class="btn ghost" id="st">${tr('Go here')}</button></div></div>`+
+    (deps.length? deps.slice(0,30).map((d,k)=>{ const sc=`${Math.round((d.t-t)/60)} min`; const lv=state.stopSel.deps?liveDep(k):''; return `<div class="dep">${lineChip(d.P.route)}<span class="h">${esc(D.routes[d.P.route][1])}<small>→ ${esc(d.P.head)}</small></span><span class="w">${fmt(d.t)}</span><span class="in${lv?' islive':''}" data-dep="${k}" data-sched="${sc}">${lv||sc}</span></div>`; }).join('') : `<div class="msg">${tr('No more scheduled buses at this stop today.')}</div>`);
   const pt={x:SX[s],y:SY[s],label:name};
   if($('clrLn')) $('clrLn').onclick=()=>openStop(tapped);
   if($('otherDir')) $('otherDir').onclick=()=>openStop(otherDir.s,false,only,otherDir.pats);
@@ -1271,10 +1444,13 @@ function openStop(s,all,only,pats){
   draw();
 }
 $('aboutBtn').onclick=()=>{ const b=$('body'); state.sel=-1; $('panel').classList.remove('collapsed');
-  b.innerHTML=`<div class="msg" style="color:var(--ink)"><p><b>Where the times come from.</b> Timetables, stops and routes come from URBS (Urbanização de Curitiba) open data, published daily by UFPR at dadosabertos.c3sl.ufpr.br. This copy is from <b>${esc(D.gen)}</b> and covers ${D.routes.length} lines and ${N.toLocaleString()} stops.</p>
+  b.innerHTML=LANG==='pt'?`<div class="msg" style="color:var(--ink)"><p><b>De onde vêm os horários.</b> Horários, pontos e linhas vêm dos dados abertos da URBS (Urbanização de Curitiba), publicados diariamente pela UFPR em dadosabertos.c3sl.ufpr.br. Esta cópia é de <b>${esc(D.gen)}</b> e cobre ${D.routes.length} linhas e ${N.toLocaleString('pt-BR')} pontos.</p>
+  <p><b>Como a rota é calculada.</b> A URBS publica os horários nos pontos de controle (terminais e pontos principais). Os horários nos pontos intermediários são estimados pela distância ao longo da linha. O app testa todas as combinações de ônibus com até 4 baldeações, mais caminhadas curtas entre pontos próximos (até ${MAX_XFER} m), e mostra a viagem mais rápida para cada número de baldeações.</p>
+  <p><b>Mapa.</b> Ruas, parques e rios © colaboradores do OpenStreetMap (ODbL), guardados no próprio app.</p><p><b>Caminhada.</b> As caminhadas seguem as ruas do OpenStreetMap a cerca de 4,5 km/h, mais um pouco de tempo para travessias e semáforos. Os pontos próximos são escolhidos pela distância a pé pelas ruas, não em linha reta. Em trechos curtos de até 150 m (atravessar uma avenida até uma estação-tubo, trocar de plataforma) o app considera a travessia direta.</p><p><b>Lugares.</b> Cerca de 111 mil restaurantes, cafés, bares, lojas, mercados, farmácias, clínicas, salões, escolas, hotéis, museus, parques, escritórios e serviços, do Foursquare Open Source Places (Apache 2.0), OpenStreetMap e URBS. Alguns lugares do Foursquare podem ter fechado. Busque pelo nome ou pelo tipo (ex.: <i>pizza</i>, <i>farmácia</i>, <i>mercado</i>); os mais próximos aparecem primeiro. Aproxime o mapa para vê-los.</p><p><b>Calendário.</b> Os horários de dia útil, sábado e domingo são escolhidos automaticamente. Nos feriados nacionais e de Curitiba, a URBS usa o horário de domingo.</p>
+  <p><b>Ônibus ao vivo.</b> Os detalhes da viagem e os painéis dos pontos mostram onde os ônibus realmente estão, pelo GPS da URBS, atualizado a cada 15 segundos. Quando um ônibus não é rastreado, aparece o horário programado.</p><p><b>Tarifas.</b> R$ 6,00 por ônibus (R$ 3,00 com o cartão URBS aos domingos e feriados). Trocar de ônibus dentro de um terminal ou na mesma estação-tubo é gratuito; trocar na rua paga nova tarifa, exceto nos pontos de integração temporal da URBS com o cartão URBS.</p><p><b>Alertas de saída.</b> Quando você pede um alerta, o app avisa a hora de começar a caminhar com margem de segurança: usa sempre o horário mais cedo entre o programado e o ao vivo, considera uma caminhada um pouco mais lenta que a média e soma dois minutos extras.</p><p><b>Limites.</b> Os ônibus reais podem adiantar ou atrasar, então deixe alguns minutos de folga. Os endereços são buscados offline com o OpenStreetMap (cerca de 10 mil ruas e 300 mil números de Curitiba, © colaboradores do OpenStreetMap) e os endereços dos pontos da URBS. Quando um número não está mapeado, a posição é estimada entre os números conhecidos mais próximos. Linhas metropolitanas que não são da URBS (Metrocard) não estão incluídas.</p></div>`:`<div class="msg" style="color:var(--ink)"><p><b>Where the times come from.</b> Timetables, stops and routes come from URBS (Urbanização de Curitiba) open data, published daily by UFPR at dadosabertos.c3sl.ufpr.br. This copy is from <b>${esc(D.gen)}</b> and covers ${D.routes.length} lines and ${N.toLocaleString()} stops.</p>
   <p><b>How a route is found.</b> URBS publishes departure times at timing points (terminals and main stops). Times at the stops in between are estimated from the distance along the route. The planner searches every combination of buses with up to 4 transfers, plus short walks between nearby stops (under ${MAX_XFER} m), and lists the fastest trip for each number of transfers.</p>
   <p><b>Map.</b> Streets, parks and water © OpenStreetMap contributors (ODbL), stored inside the app.</p><p><b>Walking.</b> Walks follow the OpenStreetMap streets at about 4.5 km/h, plus a little time for crossings and traffic lights. Nearby stops are chosen by walking distance along streets, not straight-line distance. For short hops under 150 m (crossing an avenue to a tube station, changing platforms) the app assumes you cross directly.</p><p><b>Places.</b> About 111,000 restaurants, cafés, bars, shops, supermarkets, pharmacies, clinics, salons, schools, hotels, museums, parks, offices and services, from Foursquare Open Source Places (Apache 2.0), OpenStreetMap and URBS. Some Foursquare entries may have closed. Search by name or by type (e.g. <i>pizza</i>, <i>farmácia</i>, <i>mercado</i>); nearer places come first. Zoom in to see them on the map.</p><p><b>Calendar.</b> Weekday, Saturday and Sunday timetables are chosen automatically. On national and Curitiba holidays, URBS runs the Sunday timetable.</p>
-  <p><b>Limits.</b> No live GPS positions. Real buses can run early or late, so leave a few minutes of margin. Addresses are searched offline using OpenStreetMap (about 10,000 Curitiba streets and 300,000 house numbers, © OpenStreetMap contributors) plus URBS stop addresses. When a house number isn't mapped, its position is estimated between the nearest known numbers. Metropolitan lines not run by URBS (Metrocard) aren't included.</p></div>`; draw(); };
+  <p><b>Live buses.</b> Trip details and stop boards show where buses really are, from URBS's GPS feed, updated every 15 seconds. When a bus isn't tracked, the timetable is shown.</p><p><b>Fares.</b> R$ 6,00 per bus (R$ 3,00 with the URBS card on Sundays and holidays). Changing buses inside a terminal or the same tube station is free; changing on the street costs a new fare, except at URBS temporal-integration points with the URBS card.</p><p><b>Leave alerts.</b> When you ask for an alert, the app tells you when to start walking, with a safety margin: it always uses the earlier of the scheduled and live times, walks a little slower than average, and adds two extra minutes.</p><p><b>Limits.</b> Real buses can run early or late, so leave a few minutes of margin. Addresses are searched offline using OpenStreetMap (about 10,000 Curitiba streets and 300,000 house numbers, © OpenStreetMap contributors) plus URBS stop addresses. When a house number isn't mapped, its position is estimated between the nearest known numbers. Metropolitan lines not run by URBS (Metrocard) aren't included.</p></div>`; draw(); };
 
 /* ================= my location ================= */
 // GPS when the browser allows it; otherwise a spot the person taps once, remembered on this device
@@ -1288,17 +1464,17 @@ function startGPS(onFail){
       try{ if(geoWatch==null) geoWatch=navigator.geolocation.watchPosition(gotFix,()=>{}, {enableHighAccuracy:true,maximumAge:10000}); }catch(e){} },
     ()=>{ onFail&&onFail(); }, {enableHighAccuracy:true,timeout:8000,maximumAge:60000}); }catch(e){ onFail&&onFail(); }
 }
-function gotFix(p){ const [x,y]=llToXY(p.coords.latitude,p.coords.longitude); state.me={x,y,acc:p.coords.accuracy,src:'gps'}; if(!state.from && D){ state.from={x,y,label:'My location'}; $('fromIn').value='My location'; } for(const w of ['from','to']) if(state[w]&&state[w].label==='My location'){ state[w].x=x; state[w].y=y; } afterMe(); draw(); }
+function gotFix(p){ const [x,y]=llToXY(p.coords.latitude,p.coords.longitude); state.me={x,y,acc:p.coords.accuracy,src:'gps'}; if(!state.from && D){ state.from={x,y,label:'My location'}; $('fromIn').value=tr('My location'); } for(const w of ['from','to']) if(state[w]&&state[w].label==='My location'){ state[w].x=x; state[w].y=y; } afterMe(); draw(); }
 function afterMe(){ if(pendingMe){ const w=pendingMe; pendingMe=null; setPoint(w,{x:state.me.x,y:state.me.y,label:'My location'}); } }
-function askManualLocation(){ setPicking('me'); toast('Location isn’t available here. Tap the map where you are.',3500); }
+function askManualLocation(){ setPicking('me'); toast(tr('Location isn’t available here. Tap the map where you are.'),3500); }
 function locate(){
   if(state.me){ const [px,py]=w2s(state.me.x,state.me.y); const centred=Math.hypot(px-W/2,py-H/2)<30;
     if(centred && state.me.src==='manual'){ askManualLocation(); return; }
     userMoved=true; flyTo(state.me.x,state.me.y,Math.max(view.s,0.8));
-    if(state.me.src==='manual') toast('Tap ◎ again to move your location'); return; }
-  toast('Finding your location…'); startGPS(()=>askManualLocation());
+    if(state.me.src==='manual') toast(tr('Tap ◎ again to move your location')); return; }
+  toast(tr('Finding your location…')); startGPS(()=>askManualLocation());
 }
-function setMeManual(x,y){ state.me={x,y,src:'manual'}; if(!state.from){ state.from={x,y,label:'My location'}; $('fromIn').value='My location'; } try{ localStorage.setItem('rc-me',JSON.stringify({x,y})); }catch(e){} toast('Location saved on this device'); afterMe(); draw(); }
+function setMeManual(x,y){ state.me={x,y,src:'manual'}; if(!state.from){ state.from={x,y,label:'My location'}; $('fromIn').value=tr('My location'); } try{ localStorage.setItem('rc-me',JSON.stringify({x,y})); }catch(e){} toast(tr('Location saved on this device')); afterMe(); draw(); }
 function drawMe(){ const m=state.me; if(!m){ $('meDot').style.display='none'; return; } const [px,py]=w2s(m.x,m.y);
   if(m.acc&&m.acc*view.s>9){ ctx.fillStyle='rgba(26,115,232,.15)'; ctx.strokeStyle='rgba(26,115,232,.35)'; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(px,py,m.acc*view.s,0,7); ctx.fill(); ctx.stroke(); }
   const md=$('meDot'); md.style.display='block'; md.style.transform=`translate(${px}px,${py}px)`; }
@@ -1319,19 +1495,19 @@ async function checkUpdate(){
     const m=(await r.text()).match(/APP_VERSION="([^"]+)"/); if(!m||m[1]===APP_VERSION) return;
     let tried=null; try{ tried=sessionStorage.getItem('rc-upd'); }catch(e){}
     if(tried===m[1]) return; try{ sessionStorage.setItem('rc-upd',m[1]); }catch(e){}
-    toast('Updating to the latest version…'); setTimeout(()=>{ const u=new URL(location.href); u.searchParams.set('v',m[1]); location.replace(u.toString()); },600);
+    toast(tr('Updating to the latest version…')); setTimeout(()=>{ const u=new URL(location.href); u.searchParams.set('v',m[1]); location.replace(u.toString()); },600);
   }catch(e){} }
 setTimeout(checkUpdate,1500); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) checkUpdate(); });
 /* ================= boot ================= */
 (async()=>{
-  try{ await loadData(); }catch(e){ $('loadmsg').textContent='Could not load the bus data ('+e.message+').'; return; }
+  try{ await loadData(); }catch(e){ $('loadmsg').textContent=tr('Could not load the bus data ({e}).',{e:e.message}); return; }
   $('loading').classList.add('hide'); initTime(); resize(); updSeg();
   loadPlaces(); loadBasemap().then(loadWalk);
   startGPS(null);
   // initial view: whole network, unless a saved trip brings its own
   initialFit();
   restoreTrip();
-  if(state.me && !state.from){ state.from={x:state.me.x,y:state.me.y,label:'My location'}; $('fromIn').value='My location'; }
+  if(state.me && !state.from){ state.from={x:state.me.x,y:state.me.y,label:'My location'}; $('fromIn').value=tr('My location'); }
 })();
 addEventListener('resize',resize);
 try{ new ResizeObserver(resize).observe(cv); }catch(e){}

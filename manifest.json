@@ -1,0 +1,14 @@
+{
+  "name": "Rota Curitiba",
+  "short_name": "Rota Curitiba",
+  "description": "Bus trip planner for Curitiba with real URBS timetables and live buses",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f5",
+  "theme_color": "#0b7a4b",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

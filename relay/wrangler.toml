@@ -1,4 +1,4 @@
-name = "rota-curitiba-live"
+name = "rota-curitiba"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
@@ -10,6 +10,14 @@ SITE_ORIGIN = "https://arthurpmm.github.io"
 name = "FEED"
 class_name = "LiveFeed"
 
+[[durable_objects.bindings]]
+name = "ALERTS"
+class_name = "Alerts"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["LiveFeed"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Alerts"]

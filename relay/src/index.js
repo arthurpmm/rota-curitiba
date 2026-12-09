@@ -5,6 +5,7 @@
 // It disconnects from URBS after IDLE_MS without requests, so it costs nothing when unused.
 
 import { connect } from "cloudflare:sockets";
+import { newVapidKeys, sendPush, validSubscription } from "./push.js";
 
 const IDLE_MS = 10 * 60 * 1000;     // drop the URBS connection after 10 min without requests
 const STALE_MS = 6 * 60 * 1000;     // forget buses not heard from for 6 min
@@ -15,8 +16,10 @@ export default {
     const cors = corsHeaders(req, env);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (url.pathname === "/" ) return new Response("Rota Curitiba live relay. Use /live?l=621,703\n", { headers: cors });
-    if (url.pathname !== "/live" && url.pathname !== "/status") return new Response("Not found", { status: 404, headers: cors });
-    const stub = env.FEED.get(env.FEED.idFromName("urbs"));
+    let stub;
+    if (url.pathname === "/vapid" || url.pathname === "/alert") stub = env.ALERTS.get(env.ALERTS.idFromName("alerts"));
+    else if (url.pathname === "/live" || url.pathname === "/status") stub = env.FEED.get(env.FEED.idFromName("urbs"));
+    else return new Response("Not found", { status: 404, headers: cors });
     const r = await stub.fetch(req);
     const h = new Headers(r.headers); for (const [k, v] of Object.entries(cors)) h.set(k, v);
     return new Response(r.body, { status: r.status, headers: h });
@@ -29,7 +32,8 @@ function corsHeaders(req, env) {
   const ok = allowed.includes("*") || allowed.includes(origin) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
   return {
     "Access-Control-Allow-Origin": ok ? origin || "*" : allowed[0] || "null",
-    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
     "Cache-Control": "no-store",
     "Vary": "Origin",
   };
@@ -51,7 +55,7 @@ export class LiveFeed {
     if (url.pathname === "/status") {
       return json({ connected: !!this.conn, mode: this.mode, since: this.connectedAt, lastMsg: this.lastMsg, msgs: this.msgs, buses: this.buses.size, err: this.err });
     }
-    const lines = new Set((url.searchParams.get("l") || "").split(",").map(s => s.trim()).filter(Boolean).slice(0, 12));
+    const lines = new Set((url.searchParams.get("l") || "").split(",").map(s => s.trim()).filter(Boolean).slice(0, 40));
     const now = Date.now(), out = [];
     for (const [id, b] of this.buses) {
       if (now - b[10] > STALE_MS) { this.buses.delete(id); continue; }
@@ -189,3 +193,49 @@ async function openTcpWS(host, port, tls, origin, h) {
   return c;
 }
 function indexOfCRLF2(b) { for (let i = 0; i + 3 < b.length; i++) if (b[i] === 13 && b[i + 1] === 10 && b[i + 2] === 13 && b[i + 3] === 10) return i; return -1; }
+
+// Leave alerts: the app sends its push subscription and the times to notify; this object sends
+// the notifications at those times (it wakes itself with an alarm), then forgets them.
+export class Alerts {
+  constructor(state, env) { this.state = state; this.env = env; }
+  async keys() {
+    let k = await this.state.storage.get("vapid");
+    if (!k) { k = await newVapidKeys(); await this.state.storage.put("vapid", k); }
+    return k;
+  }
+  async fetch(req) {
+    const url = new URL(req.url);
+    if (url.pathname === "/vapid") return json({ key: (await this.keys()).pub });
+    if (req.method === "DELETE") { const id = url.searchParams.get("id") || ""; if (/^[\w-]{8,64}$/.test(id)) await this.state.storage.delete("a:" + id); return json({ ok: true }); }
+    if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
+    let a; try { a = await req.json(); } catch (e) { return json({ ok: false, err: "bad json" }); }
+    const now = Date.now();
+    if (!a || !/^[\w-]{8,64}$/.test(a.id || "") || !validSubscription(a.sub || {}) || !Array.isArray(a.items) || a.items.length > 4) return json({ ok: false, err: "bad alert" });
+    const items = a.items.filter(i => i && +i.t > now - 60000 && +i.t < now + 6 * 3600 * 1000).map(i => ({ t: +i.t, title: String(i.title || "").slice(0, 120), body: String(i.body || "").slice(0, 300), tag: String(i.tag || "leave").slice(0, 40), sent: false }));
+    const old = await this.state.storage.get("a:" + a.id);
+    if (old) for (const i of items) { const o = old.items.find(x => x.tag === i.tag && x.sent); if (o) i.sent = true; }   // never send the same step twice
+    await this.state.storage.put("a:" + a.id, { sub: a.sub, items, url: String(a.url || "").slice(0, 300) });
+    await this.schedule();
+    return json({ ok: true });
+  }
+  async schedule() {
+    const all = await this.state.storage.list({ prefix: "a:" }); let next = Infinity;
+    for (const v of all.values()) for (const i of v.items) if (!i.sent) next = Math.min(next, i.t);
+    if (next < Infinity) await this.state.storage.setAlarm(Math.max(Date.now() + 500, next)); else await this.state.storage.deleteAlarm();
+  }
+  async alarm() {
+    const now = Date.now(), keys = await this.keys(), subject = this.env.PUSH_SUBJECT || "https://arthurpmm.github.io/rota-curitiba/";
+    const all = await this.state.storage.list({ prefix: "a:" });
+    for (const [k, v] of all) {
+      let changed = false;
+      for (const i of v.items) {
+        if (i.sent || i.t > now + 2000) continue;
+        i.sent = true; changed = true;
+        if (now - i.t > 10 * 60 * 1000) continue;                     // too late to be useful
+        try { const r = await sendPush(v.sub, { title: i.title, body: i.body, tag: i.tag, url: v.url }, keys, subject); if (r.status === 404 || r.status === 410) { v.items = []; } } catch (e) {}
+      }
+      if (v.items.every(i => i.sent)) await this.state.storage.delete(k); else if (changed) await this.state.storage.put(k, v);
+    }
+    await this.schedule();
+  }
+}
