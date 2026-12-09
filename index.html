@@ -150,8 +150,7 @@ button{ -webkit-tap-highlight-color:transparent }
 .ib{ width:34px; height:34px; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; color:var(--muted) !important; padding:0 !important; transition:background .2s,color .2s,transform .15s }
 .ib:hover{ background:var(--soft); color:var(--ink) !important } .ib:active{ transform:scale(.92) }
 .logo{ position:relative; width:26px; height:26px; border-radius:8px; background:linear-gradient(135deg,var(--accent2),#0b7a4b); display:inline-block; box-shadow:0 2px 8px rgba(18,160,100,.35); flex:none }
-.logo .lb{ position:absolute; left:6px; top:7px; width:14px; height:9px; border-radius:3px; background:#fff }
-.logo .lr{ position:absolute; left:8px; top:17px; width:10px; height:2.5px; border-radius:2px; background:rgba(255,255,255,.75) }
+.logo .lb,.logo .lr{ display:none } .logo{ background:url(icon-192.png) center/cover!important }
 .field{ border-radius:14px; background:var(--field); border:1px solid var(--line); transition:border-color .2s,box-shadow .2s,background .2s; padding:0 4px 0 12px; margin-bottom:8px }
 .field:focus-within{ border-color:var(--accent2); box-shadow:0 0 0 4px color-mix(in srgb,var(--accent2) 18%,transparent); background:var(--panel) }
 .field .tag{ width:10px; height:10px; border-radius:50%; box-shadow:0 0 0 3px color-mix(in srgb,currentColor 20%,transparent) }
@@ -217,7 +216,7 @@ button{ -webkit-tap-highlight-color:transparent }
 @keyframes toastIn{ from{ opacity:0; transform:translate(-50%,-10px) scale(.96) } to{ transform:translate(-50%,0) } }
 #loading{ gap:12px; transition:opacity .45s var(--ease),visibility .45s } #loading.hide{ opacity:0; visibility:hidden }
 #loading .logo{ width:56px; height:56px; border-radius:16px; animation:bob 1.6s ease-in-out infinite }
-#loading .logo .lb{ left:13px; top:15px; width:30px; height:19px; border-radius:6px } #loading .logo .lr{ left:17px; top:37px; width:22px; height:5px }
+#loading .logo .lb{ display:none } #loading .logo .lr{ display:none } #loading .logo{ background:url(icon-192.png) center/cover; box-shadow:0 8px 24px rgba(18,160,100,.35) }
 #loading .lt{ font-weight:700; font-size:20px; color:var(--ink); letter-spacing:-.02em }
 #loading .bar{ width:160px; height:4px; border-radius:2px; background:var(--line); overflow:hidden } #loading .bar span{ display:block; width:40%; height:100%; border-radius:2px; background:var(--accent2); animation:load 1.1s ease-in-out infinite }
 @keyframes load{ from{ transform:translateX(-100%) } to{ transform:translateX(260%) } }
@@ -225,7 +224,7 @@ button{ -webkit-tap-highlight-color:transparent }
 .lvrow{display:block;margin-top:3px}
 .ib.lang{font-size:11.5px;font-weight:800;letter-spacing:.04em}
 .pchip.acc{border-style:dashed}.pchip.acc.on{border-style:solid}
-.fare{margin-top:10px;padding:9px 11px;border-radius:10px;background:var(--hover);font-size:12px;line-height:1.45;color:var(--muted)}
+.fare{margin-top:10px;padding:9px 11px;border-radius:12px;background:var(--hover);font-size:12px;line-height:1.45;color:var(--muted)}
 .lv{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--accent);font-size:12px}
 .lv i,.lvpill i{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none;animation:lvp 1.6s ease-out infinite}
 .lv.late{color:#d9822b}.lv.early{color:#2f7fd1}
@@ -237,7 +236,7 @@ button{ -webkit-tap-highlight-color:transparent }
 .alertBox>span{flex:1;min-width:0}.alertBox small{display:block;margin-top:3px;color:var(--muted);font-size:11.5px}
 .alertBox .ib{flex:none;width:28px;height:28px;margin:-3px -2px 0 0}
 .alertBox.soon{background:color-mix(in srgb,#e8a33d 20%,transparent)}.alertBox.now{background:color-mix(in srgb,#e5484d 20%,transparent);animation:lvp 1.6s ease-out infinite}
-.busCard{position:fixed;z-index:25;min-width:220px;max-width:280px;padding:10px 12px 11px;border-radius:14px;background:var(--panel,#fff);color:var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.28);font-size:12.5px;line-height:1.4;transform:translate(-50%,calc(-100% - 22px));pointer-events:auto}
+.busCard{position:fixed;z-index:25;min-width:220px;max-width:280px;padding:12px 14px 12px;border-radius:16px;border:1px solid var(--line);background:var(--panel,#fff);color:var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.28);font-size:12.5px;line-height:1.4;transform:translate(-50%,calc(-100% - 22px));pointer-events:auto}
 .busCard[hidden]{display:none}
 .busCard .bh{display:flex;align-items:flex-start;gap:7px;font-weight:700;font-size:13.5px;margin-bottom:4px;padding-right:22px}
 .busCard .mine{display:inline-block;white-space:nowrap;margin:0 0 4px!important;font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#fff;background:var(--accent);border-radius:20px;padding:1px 7px;margin-left:auto}
@@ -245,6 +244,10 @@ button{ -webkit-tap-highlight-color:transparent }
 .busCard small{display:block;color:var(--muted);margin-top:3px;font-size:11.5px}
 .busCard .lv{font-size:12.5px}
 .busCard:after{content:'';position:absolute;left:50%;bottom:-6px;width:12px;height:12px;background:inherit;transform:translateX(-50%) rotate(45deg);box-shadow:3px 3px 6px rgba(0,0,0,.12)}
+.sugg div{position:relative;padding-left:46px!important}.sugg div .ico{position:absolute;left:12px;top:50%;transform:translateY(-50%);margin:0}
+.ico{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;flex:none;vertical-align:-6px;margin-right:4px;box-shadow:0 0 0 1.5px var(--panel)}
+h3.ph{display:flex;align-items:center;gap:8px}
+svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 </style>
 </head>
 <body>
@@ -277,12 +280,12 @@ button{ -webkit-tap-highlight-color:transparent }
     </div>
     <div class="daynote" id="daynote"></div>
   </div>
-  <div class="body" id="body"><div class="empty"><div class="eico">🚌</div><div class="et">Where are you going?</div><div class="es">Type an address, a stop, a neighbourhood or a place — like <i>Rua XV de Novembro, 300</i> or <i>pizza</i>. Or tap the target icon and pick a spot on the map.</div><div class="es">Tap any stop on the map to see its next buses.</div></div></div>
+  <div class="body" id="body"><div class="empty"><div class="eico"><img src="icon-192.png" alt="" width="52" height="52" style="border-radius:14px;box-shadow:0 6px 18px rgba(18,160,100,.3)"></div><div class="et">Where are you going?</div><div class="es">Type an address, a stop, a neighbourhood or a place — like <i>Rua XV de Novembro, 300</i> or <i>pizza</i>. Or tap the target icon and pick a spot on the map.</div><div class="es">Tap any stop on the map to see its next buses.</div></div></div>
 </div>
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.3";
+const APP_VERSION="2026-12-09.4";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -378,7 +381,7 @@ function addrSearch(q){
     for(const b of addrIdx.bairros) if(ws.every(w=>b.n.includes(w))) res.push({label:b.name,sub:tr('Neighbourhood'),x:b.x,y:b.y,kind:'bairro',sc:b.n.startsWith(qn)?-2.5:0.2});
     const ref=state.me||{x:view.x,y:view.y}; const pr=[];
     for(const p of addrIdx.pois){ const byName=ws.every(w=>p.n.includes(w)); const byCat=!byName&&ws.every(w=>p.k.includes(w)||p.n.includes(w)); if(!byName&&!byCat) continue;
-      const dist=Math.hypot(p.x-ref.x,p.y-ref.y); pr.push({label:p.name,sub:pcat(p.cat).l+(p.detail?' · '+p.detail:'')+' · '+tr('{d} away',{d:dist<1000?Math.round(dist/10)*10+' m':(dist/1000).toFixed(1)+' km'}),x:p.x,y:p.y,kind:'poi',icon:pcat(p.cat).i,
+      const dist=Math.hypot(p.x-ref.x,p.y-ref.y); pr.push({label:p.name,sub:pcat(p.cat).l+(p.detail?' · '+p.detail:'')+' · '+tr('{d} away',{d:dist<1000?Math.round(dist/10)*10+' m':(dist/1000).toFixed(1)+' km'}),x:p.x,y:p.y,kind:'poi',icon:iconSVG(iconKey(p.cat)),
         sc:(byName?(p.n.startsWith(qn)?-1:0.1):0.35)+Math.min(dist,20000)/40000}); }
     pr.sort((a,b)=>a.sc-b.sc); res.push(...pr.slice(0,15));
   }
@@ -572,7 +575,7 @@ function fareShort(it){ const f=itinFare(it); if(!f.paid) return ''; const one=f
 function fareNote(it){ const f=itinFare(it); if(!f.paid) return '';
   const base=f.sun?tr('{a} with the URBS card (half fare on Sundays and holidays), {b} otherwise',{a:brl(FARE_SUN*f.paid),b:brl(FARE*f.paid)}):brl(FARE*f.paid);
   const x=f.street?tr(f.street===1?' · the transfer is outside a terminal, so it costs a new fare unless it is an URBS temporal-integration point (URBS card only)':' · transfers are outside a terminal, so each costs a new fare unless it is an URBS temporal-integration point (URBS card only)'):(it.rides>1?tr(' · transfers inside terminals and tube stations are free'):'');
-  return '💳 '+(f.paid>1?tr('{n} fares: {x}',{n:f.paid,x:base}):tr('Fare: {x}',{x:base}))+x; }
+  return (f.paid>1?tr('{n} fares: {x}',{n:f.paid,x:base}):tr('Fare: {x}',{x:base}))+x; }
 function directWalk(ox,oy,dx,dy){ return walkSec(Math.hypot(ox-dx,oy-dy)); }
 
 /* ================= map ================= */
@@ -717,20 +720,24 @@ function lanePaths(items,offOf,trimW){
     return p; }); }
 const _netCache=new Map(); let _netPending=null, _netLay=null;
 // while zooming, keep showing the nearest ready zoom level and build the exact one when the browser is idle
-function netPaths(){ if(!CH) return routePaths; if(view.s<0.22) return netPathsAt(null); const bk=laneBucket(); const r=_netCache.get(bk); if(r) return r;
-  let near=null,nd=1e9; for(const [k,v] of _netCache){ if(k==='c') continue; const d=Math.abs(k-bk); if(d<nd){ nd=d; near=v; } }
-  if(!near) return netPathsAt(bk);
-  if(_netPending!==bk){ _netPending=bk; const job=()=>{ if(_netPending===bk){ netPathsAt(bk); _netPending=null; draw(); } }; if(window.requestIdleCallback) requestIdleCallback(job,{timeout:300}); else setTimeout(job,120); }
+/* importance by zoom: far out only the rapid network, then the trunk lines, then every line (as Apple Maps and Transit do) */
+const TIER_CATS=[new Set(['EXPRESSO','LIGEIRÃO','INTERBAIRROS','LINHA DIRETA']), new Set(['EXPRESSO','LIGEIRÃO','INTERBAIRROS','LINHA DIRETA','TRONCAL','CONVENCIONAL','JARDINEIRA'])];
+const netTier=()=>view.s<0.25?0:view.s<0.55?1:2;
+const routeShown=(ri,t=netTier())=>t>=2||TIER_CATS[t].has(D.routes[ri][3]);
+function netPaths(){ if(!CH) return routePaths; const t=netTier(); if(view.s<0.22) return netPathsAt(null,t); const bk=laneBucket(), key=t+'|'+bk; const r=_netCache.get(key); if(r) return r;
+  let near=null,nd=1e9; for(const [k,v] of _netCache){ const [kt,kb]=String(k).split('|'); if(+kt!==t||kb==='c') continue; const d=Math.abs(+kb-bk); if(d<nd){ nd=d; near=v; } }
+  if(!near) return netPathsAt(bk,t);
+  if(_netPending!==key){ _netPending=key; const job=()=>{ if(_netPending===key){ netPathsAt(bk,t); _netPending=null; draw(); } }; if(window.requestIdleCallback) requestIdleCallback(job,{timeout:300}); else setTimeout(job,120); }
   return near; }
-function netPathsAt(bk){ const key=bk==null?'c':bk; let r=_netCache.get(key); if(r) return r;
+function netPathsAt(bk,t=2){ const key=t+'|'+(bk==null?'c':bk); let r=_netCache.get(key); if(r) return r;
   const s=bk==null?0:Math.pow(1.3,bk), sp=bk==null?0:Math.min(2.4,Math.max(1.4,1+s*1.1))/s, band=bk==null?0:(5+s*22)/s;
-  const unit=new Float32Array(CH.length); for(let k=0;k<CH.length;k++){ const n=laneOrder[k].length; if(n) unit[k]=Math.min(sp,band/n); }
-  const idx=new Map(); for(let k=0;k<CH.length;k++) laneOrder[k].forEach((ri,i)=>idx.set(ri*100000+k,i-(laneOrder[k].length-1)/2));
-  const ris=[...routeChains.keys()];
+  const unit=new Float32Array(CH.length), idx=new Map();
+  for(let k=0;k<CH.length;k++){ const ord=laneOrder[k].filter(ri=>routeShown(ri,t)), n=ord.length; if(!n) continue; unit[k]=Math.min(sp,band/n); ord.forEach((ri,i)=>idx.set(ri*100000+k,i-(n-1)/2)); }
+  const ris=[...routeChains.keys()].filter(ri=>routeShown(ri,t));
   const paths=lanePaths(ris.map(ri=>({tk:'r'+ri,pats:routePats(ri)})),(j,k)=>(idx.get(ris[j]*100000+k)||0)*unit[k], bk==null?0:12/s);
   const order=c=>({EXPRESSO:9,'LIGEIRÃO':8,LIGEIRINHO:7,INTERBAIRROS:6,TRONCAL:5}[c]||1);
   r=ris.map((ri,j)=>({ri,p:paths[j],cat:D.routes[ri][3]})).sort((a,b)=>order(a.cat)-order(b.cat));
-  if(_netCache.size>10) _netCache.delete(_netCache.keys().next().value); _netCache.set(key,r); return r; }
+  if(_netCache.size>12) _netCache.delete(_netCache.keys().next().value); _netCache.set(key,r); return r; }
 // selected lines or directions, with lanes among themselves only; wpx = line width on screen
 const _selCache=new Map();
 function selPaths(items,wpx){ // items: [{id, ri, chains: Map(chain -> sign), pats:[pi...]}]
@@ -786,6 +793,40 @@ const PCAT={
 };
 if(LANG==='pt') for(const k in PCAT) PCAT[k].l=tr(PCAT[k].l);
 const pcat=c=>PCAT[c]||PCAT.place;
+/* ---- one icon style for places and search results: simple line icons on a coloured disc ---- */
+const ICON={
+ food:'M8 3v7M6 3v4.5a2 2 0 0 0 4 0V3M8 10.5V21M16.5 3C14.5 4 14 7 14 10h2.5v11',
+ cafe:'M5 9h11v4.5A5.5 5.5 0 0 1 10.5 19A5.5 5.5 0 0 1 5 13.5zM16 10.5h1.5a2.3 2.3 0 0 1 0 4.6H16M8.5 3.5v2.5M12.5 3.5v2.5',
+ bar:'M6 4h12l-1.4 7a4.7 4.7 0 0 1-9.2 0zM12 16v5M8.5 21h7M6.8 8h10.4',
+ shop:'M5 8h14l-1 13H6zM9 8V6.5a3 3 0 0 1 6 0V8',
+ health:'M9.5 3.5h5v6h6v5h-6v6h-5v-6h-6v-5h6z',
+ edu:'M2.5 9.5L12 5l9.5 4.5L12 14zM6.5 11.5v4.5c3 2 8 2 11 0v-4.5M21.5 9.5v5',
+ culture:'M3 20.5h18M4.5 9.5h15M12 3.5l7.5 6h-15zM6.5 9.5v9M10 9.5v9M14 9.5v9M17.5 9.5v9',
+ worship:'M12 2.5v5M9.5 5h5M6 21v-9l6-4 6 4v9M10 21v-4.5h4V21',
+ park:'M12 21v-6M12 3a5 5 0 0 0-4.8 6.4A4.5 4.5 0 0 0 9 18h6a4.5 4.5 0 0 0 1.8-8.6A5 5 0 0 0 12 3z',
+ sport:'M6.5 7.5v9M3.5 10v4M17.5 7.5v9M20.5 10v4M6.5 12h11',
+ hotel:'M3 18.5V6.5M3 14.5h18v4M21 14.5v-3a3 3 0 0 0-3-3h-7.5v6M7 12a1.6 1.6 0 1 0 0-.1',
+ bank:'M3 10h18M5.5 10v7.5M9.5 10v7.5M14.5 10v7.5M18.5 10v7.5M3 20.5h18M12 3l9 5H3z',
+ car:'M5 16l1.6-5.2a1.5 1.5 0 0 1 1.4-1h8a1.5 1.5 0 0 1 1.4 1L19 16M4 16h16v3.5H4zM7 19.5v1.5M17 19.5v1.5',
+ pin:'M12 21s-6.5-6-6.5-11.5a6.5 6.5 0 0 1 13 0C18.5 15 12 21 12 21zM12 11.5a2 2 0 1 0 0-.1',
+ stop:'M7 3h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM5 10h14M8 16v3M16 16v3M8.5 13h.1M15.5 13h.1',
+ home:'M3.5 11L12 4l8.5 7M6 9.5V20h12V9.5M10 20v-5h4v5',
+ me:'M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 3v3M12 18v3M3 12h3M18 12h3',
+ walk:'M13.5 4.5a1.6 1.6 0 1 0 0-.1M10.5 21l1.6-6.5L15 17v4M9 12.5l1.8-4.6 3.2 1.1 2 3.2M10.8 7.9L7.6 9.6 6.8 13',
+ bell:'M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4',
+ card:'M3 6.5h18v11H3zM3 10.5h18M7 14.5h3',
+};
+const ICON_OF={restaurant:'food',fastfood:'food',bakery:'food',cafe:'cafe',bar:'bar',supermarket:'shop',market:'shop',mall:'shop',shop:'shop',pharmacy:'health',hospital:'health',clinic:'health',
+ school:'edu',university:'edu',library:'edu',culture:'culture',museum:'culture',sight:'culture',worship:'worship',park:'park',sport:'sport',gym:'sport',hotel:'hotel',bank:'bank',fuel:'car',car:'car'};
+const ICON_COL={food:'#e0743a',cafe:'#a0693b',bar:'#c58a1e',shop:'#8b5bc6',health:'#d6484c',edu:'#3b78c8',culture:'#21958a',worship:'#7a6aa8',park:'#3c9450',sport:'#4b67d0',hotel:'#6157c9',bank:'#4f7489',car:'#66737b',pin:'#7c8682',stop:'#0b7a4b',home:'#7c8682',me:'#2f80ed'};
+const iconKey=cat=>ICON_OF[cat]||'pin';
+const _ip={}; const iconPath=k=>_ip[k]||(_ip[k]=new Path2D(ICON[k]));
+function drawIcon(k,px,py,r){ ctx.fillStyle=ICON_COL[k]; ctx.beginPath(); ctx.arc(px,py,r,0,7); ctx.fill(); ctx.strokeStyle=MS.stopFill; ctx.lineWidth=1.5; ctx.stroke();
+  const sc=r*1.25/24; ctx.save(); ctx.translate(px-12*sc,py-12*sc); ctx.scale(sc,sc); ctx.strokeStyle='#fff'; ctx.lineWidth=2.2; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.stroke(iconPath(k)); ctx.restore(); }
+// monochrome icon in the text colour, for use inside sentences
+function mono(k,size=14){ return `<svg class="mono" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${ICON[k]}"/></svg>`; }
+function iconSVG(k,size=22){ return `<span class="ico" style="background:${ICON_COL[k]};width:${size}px;height:${size}px"><svg viewBox="0 0 24 24" width="${Math.round(size*0.64)}" height="${Math.round(size*0.64)}" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="${ICON[k]}"/></svg></span>`; }
+
 // when an area is crowded, show what people look for most first
 const PRIO={restaurant:1,fastfood:1,cafe:1,bar:1,bakery:1,supermarket:1,pharmacy:1,hospital:1,mall:1,market:2,museum:2,sight:2,park:2,hotel:2,university:2,school:3,bank:3,fuel:3,culture:3,library:3,gym:3,sport:3,clinic:4,shop:4,worship:4,public:4,pet:5,beauty:5,bike:5,car:6,office:7,service:7,place:8};
 let PL=[], placeGrid=null; const placeHits=[];
@@ -814,8 +855,7 @@ function drawPlaces(){
       if(p._nl) occ.add(Math.floor(px/cell)+','+cy); else for(let gx2=cx;gx2<=cx2;gx2++) occ.add(gx2+','+cy);
       if(++drawn>350) break;
       ctx.globalAlpha=hl?0.35:1;
-      ctx.fillStyle=MS.stopFill; ctx.strokeStyle=MS.stopLine; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(px,py,10,0,7); ctx.fill(); ctx.stroke();
-      ctx.font='12px sans-serif'; ctx.fillStyle=MS.ink; ctx.fillText(pcat(p.cat).i,px,py+1);
+      drawIcon(iconKey(p.cat),px,py,9.5);
       if(lbl&&!p._nl){ ctx.font='500 10.5px Inter,sans-serif'; ctx.textAlign='left'; ctx.lineWidth=3; ctx.strokeStyle=MS.halo; ctx.strokeText(lbl,px+13,py); ctx.fillStyle=MS.stopText; ctx.fillText(lbl,px+13,py); ctx.textAlign='center'; }
       placeHits.push({i,px,py}); }
   ctx.restore(); }
@@ -823,9 +863,9 @@ function openPlace(i){
   const p=PL[i], c=pcat(p.cat); state.stopSel=null; state.sel=-1; state.view='list';
   const near=nearStops(p.x,p.y,600); const groups=[]; for(const [s,d] of near){ const g=stopGroup[s]; if(groups.some(o=>o.g===g))continue; groups.push({g,s,d}); if(groups.length>=4)break; }
   const b=$('body'); $('panel').classList.remove('collapsed');
-  b.innerHTML=`<div class="stophead"><h3>${c.i} ${esc(p.name)}</h3><div class="next">${esc(c.l)}${p.detail?' · '+esc(p.detail):''}</div>
+  b.innerHTML=`<div class="stophead"><h3 class="ph">${iconSVG(iconKey(p.cat),26)}<span>${esc(p.name)}</span></h3><div class="next">${esc(c.l)}${p.detail?' · '+esc(p.detail):''}</div>
     <div class="row"><button class="btn ghost" id="pf">${tr('Start here')}</button><button class="btn ghost" id="pt">${tr('Go here')}</button></div></div>
-    ${groups.length?`<div class="lhint">${tr('Nearby stops')}</div>`+groups.map((o,k)=>`<div class="dep pstop" data-k="${k}" style="cursor:pointer"><span>🚏</span><span class="h">${esc(searchIdx[o.g].name)}<small>${stopRoutes(o.s).slice(0,6).map(ri=>D.routes[ri][0]).join(' · ')}</small></span><span class="in">${Math.round(o.d)} m</span></div>`).join(''):''}`;
+    ${groups.length?`<div class="lhint">${tr('Nearby stops')}</div>`+groups.map((o,k)=>`<div class="dep pstop" data-k="${k}" style="cursor:pointer"><span>${iconSVG('stop',20)}</span><span class="h">${esc(searchIdx[o.g].name)}<small>${stopRoutes(o.s).slice(0,6).map(ri=>D.routes[ri][0]).join(' · ')}</small></span><span class="in">${Math.round(o.d)} m</span></div>`).join(''):''}`;
   const pt={x:p.x,y:p.y,label:p.name};
   $('pf').onclick=()=>setPoint('from',pt); $('pt').onclick=()=>setPoint('to',pt);
   b.querySelectorAll('.pstop').forEach(el=>el.onclick=()=>openStop(groups[+el.dataset.k].s));
@@ -916,8 +956,8 @@ async function loadBasemap(){
     BM={layers,labels}; draw();
   }catch(e){ console.warn('basemap',e); }
 }
-const BM_LIGHT={ bg:'#f2efe9', water:'#aad3df', park:'#cfe6bf', wood:'#bcd9a8', cem:'#d6e2cc', casing:'#cbc3b2', majCase:'#d9b35d', major:'#fbd98a', sec:'#fff0b8', road:'#ffffff', label:'#575045', halo:'rgba(255,255,255,.9)' };
-const BM_DARK ={ bg:'#14191a', water:'#21506a', park:'#1f3d2a', wood:'#1c3826', cem:'#243329', casing:'#0b0e0e', majCase:'#2a2416', major:'#a5853f', sec:'#6d7773', road:'#4c5652', label:'#c9d2cd', halo:'rgba(14,18,18,.95)' };
+const BM_LIGHT={ bg:'#f1f0ec', water:'#b5d3e0', park:'#d5e6cc', wood:'#c8dcb9', cem:'#dbe3d4', casing:'#d6d3cb', majCase:'#c9c5bc', major:'#ffffff', sec:'#ffffff', road:'#ffffff', label:'#6b6a66', halo:'rgba(255,255,255,.9)' };
+const BM_DARK ={ bg:'#131817', water:'#1d4157', park:'#1b3324', wood:'#192f21', cem:'#1f2b24', casing:'#0b0e0e', majCase:'#0e1211', major:'#535c58', sec:'#454e4a', road:'#363e3b', label:'#aab3ae', halo:'rgba(14,18,18,.95)' };
 const BMSTYLE=Object.assign({},BM_LIGHT);
 const MS_LIGHT={ net:'#8d948f', stopFill:'#ffffff', stopLine:'#59625d', stopText:'#3a403c', ink:'#1b1f1d', halo:'#ffffff', walk:'#4d5560', pinLine:'#ffffff' };
 const MS_DARK ={ net:'#7c8682', stopFill:'#181d1b', stopLine:'#9aa4a0', stopText:'#c9d1cd', ink:'#e7ece9', halo:'#121615', walk:'#b5bec8', pinLine:'#121615' };
@@ -984,7 +1024,8 @@ function drawItin(){ const hasItin=state.sel>=0;
       if(budget<Infinity){ const cut=[pts[0]]; let used=0; for(let i=1;i<pts.length;i++){ const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]); if(used+d>=budget){ const t=(budget-used)/d; cut.push([pts[i-1][0]+(pts[i][0]-pts[i-1][0])*t,pts[i-1][1]+(pts[i][1]-pts[i-1][1])*t]); used=budget; break; } cut.push(pts[i]); used+=d; } budget-=used; if(budget>0) cut.len=pts.len; if(cut.length<2) break; if(budget<=0){ pts=cut; pts._partial=true; } }
       ctx.beginPath(); pts.forEach(([x,y],i)=>{const [px,py]=w2s(x,y); i?ctx.lineTo(px,py):ctx.moveTo(px,py);});
       if(l.type==='ride'){ ctx.setLineDash([]); ctx.strokeStyle=MS.halo; ctx.lineWidth=9; ctx.stroke(); ctx.strokeStyle=routeColor(D.pats[l.p].route); ctx.lineWidth=6; ctx.stroke(); }
-      else { ctx.setLineDash([2,6]); ctx.strokeStyle=MS.walk; ctx.lineWidth=3.5; ctx.stroke(); ctx.setLineDash([]); }
+      else { const still=matchMedia('(prefers-reduced-motion: reduce)').matches; ctx.setLineDash([0.1,7]); ctx.lineCap='round'; ctx.lineDashOffset=still?0:-(performance.now()/90)%7.1; ctx.strokeStyle=MS.walk; ctx.lineWidth=4.2; ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset=0;
+        if(!still&&!document.hidden){ clearTimeout(drawItin._t); drawItin._t=setTimeout(draw,70); } }
       if(l.type==='ride' && !pts._partial){
         // every stop the bus passes on this ride: small dots on the line
         const S=D.pats[l.p].stops, col=routeColor(D.pats[l.p].route), rr=view.s>0.6?5:4.2;
@@ -1042,7 +1083,8 @@ function render(){
   if(view.s>0.25){ const [x0,y1]=s2w(0,0), [x1,y0]=s2w(W,H); const m=60/view.s;
     const vis=[]; for(let i=0;i<N;i++){ if(SX[i]<x0-m||SX[i]>x1+m||SY[i]<y0-m||SY[i]>y1+m)continue; vis.push(i); }
     if(view.s<=0.9){ const rr=view.s>0.6?3.5:2.3; ctx.lineWidth=1;
-      const hlS=selStops(); for(const i of vis){ if(hlS&&!hlS.has(i)) continue; const [wx,wy]=markerPos(i); const [px,py]=w2s(wx,wy); const rs=stopRoutes(i); ctx.fillStyle=MS.stopFill; ctx.strokeStyle=rs.length?routeColor(rs[0]):MS.stopLine; ctx.beginPath(); ctx.arc(px,py,rr,0,7); ctx.fill(); ctx.stroke(); } ctx.globalAlpha=1; }
+      const hlS=selStops(), tT=netTier(), tubeDone=new Set(); for(const i of vis){ if(hlS&&!hlS.has(i)) continue;
+        { const g=searchIdx[stopGroup[i]]; if(g&&g.tube&&!g.term){ if(!tubeDone.has(g)){ tubeDone.add(g); const [tx,ty]=w2s(g.x,g.y), rs0=stopRoutes(i); ctx.fillStyle=MS.stopFill; rr_(tx-9,ty-5.5,18,11,5.5); ctx.fill(); ctx.strokeStyle=MS.stopLine; ctx.lineWidth=0.8; ctx.stroke(); tubeGlyph(tx,ty,rs0.length?routeColor(rs0.slice().sort((a,b)=>catRank(a)-catRank(b))[0]):MS.stopLine,view.s>0.6?1.1:0.9); } continue; } } if(!hlS&&tT<2&&!stopRoutes(i).some(ri=>routeShown(ri,tT))) continue; const [wx,wy]=markerPos(i); const [px,py]=w2s(wx,wy); const rs=stopRoutes(i); ctx.fillStyle=MS.stopFill; ctx.strokeStyle=rs.length?routeColor(rs[0]):MS.stopLine; ctx.beginPath(); ctx.arc(px,py,rr,0,7); ctx.fill(); ctx.stroke(); } ctx.globalAlpha=1; }
     else {
       ctx.lineJoin='round'; const boxes=[]; const doneGroup=new Set();
       const hit=bx=>boxes.some(o=>bx[0]<o[2]&&bx[2]>o[0]&&bx[1]<o[3]&&bx[3]>o[1]);
@@ -1056,8 +1098,8 @@ function render(){
         show.forEach((e,k)=>{ const r=D.routes[e.ri]; ctx.fillStyle=r[2]; rr_(x,y,ws[k],bh,4); ctx.fill(); const on=sel&&state.stopSel&&state.stopSel.pats&&e.pats.some(p=>state.stopSel.pats.has(p)); ctx.strokeStyle=on?MS.ink:MS.halo; ctx.lineWidth=on?2:1.5; ctx.stroke(); ctx.fillStyle=r[4]||'#fff'; ctx.fillText(r[0],x+4,y+bh/2+0.5); arrow_(x+ws[k]-7,y+bh/2,e.ang,r[4]||'#fff'); boxHits.push({x0:x,y0:y,x1:x+ws[k],y1:y+bh,s:i,ri:e.ri,e}); x+=ws[k]+2; });
         if(more){ const w=ws[ws.length-1]; ctx.fillStyle=MS.stopFill; rr_(x,y,w,bh,4); ctx.fill(); ctx.strokeStyle=MS.stopLine; ctx.lineWidth=1; ctx.stroke(); ctx.fillStyle=MS.ink; ctx.fillText('+'+more,x+4,y+bh/2+0.5); boxHits.push({x0:x-3,y0:y-3,x1:x+w+3,y1:y+bh+3,s:i,more:true}); } };
       const hlStops=selStops();
-      const termStop=new Set();
-      for(const g of searchIdx){ if(!g.term||g.stops.length<2) continue; const [px,py]=w2s(g.x,g.y); if(px<-150||px>W+150||py<-120||py>H+120) continue;
+      const termStop=new Set(), cards=[];
+      for(const g of searchIdx){ if(!(g.term&&g.stops.length>=2)&&!g.tube) continue; const tube=!g.term; const [px,py]=w2s(g.x,g.y); if(px<-150||px>W+150||py<-120||py>H+120) continue;
         for(const st of g.stops) termStop.add(st);
         if(hlStops&&!g.stops.some(st=>hlStops.has(st))) continue;
         const onlyR=state.stopSel&&state.stopSel.routes; const ents=[], seen=new Set(); for(const st of g.stops) for(const e of stopEntries(st)){ if(seen.has(e.ri)||(onlyR&&!onlyR.has(e.ri))) continue; seen.add(e.ri); ents.push({...e,s:st}); }
@@ -1066,13 +1108,15 @@ function render(){
         const rows=[]; for(let k=0;k<show.length;k+=PER) rows.push(show.slice(k,k+PER));
         ctx.font='700 10.5px Inter,sans-serif'; const bw=e=>ctx.measureText(D.routes[e.ri][0]).width+18;
         const rowW=rows.map((r,ix)=>r.reduce((a,e)=>a+bw(e)+2,-2)+(ix===rows.length-1&&more?ctx.measureText('+'+more).width+10:0));
-        const name=g.name.replace(/^Terminal /,'T. '); ctx.font='700 12px Inter,sans-serif'; const nw=ctx.measureText(name).width;
-        const cw=Math.max(nw,...rowW)+14, chh=20+rows.length*18+4, cx=px-cw/2, cy=py-chh/2;
+        if(!ents.length) continue;
+        const name=tube?g.name.replace(/^Esta[cç][aã]o Tubo /i,''):g.name.replace(/^Terminal /,'T. '); ctx.font='700 12px Inter,sans-serif'; const gw=tube?17:0, nw=ctx.measureText(name).width+gw;
+        const cw=Math.max(nw,...rowW)+(tube?18:14), chh=20+rows.length*18+4, cx=px-cw/2, cy=py-chh/2, tcol=routeColor(ents[0].ri);
         const sel=state.stopSel&&g.stops.some(st=>state.stopSel.stops.includes(st));
-        boxes.push([cx-3,cy-3,cx+cw+3,cy+chh+3]);
-        ctx.shadowColor='rgba(0,0,0,.25)'; ctx.shadowBlur=8; ctx.fillStyle=MS.stopFill; rr_(cx,cy,cw,chh,8); ctx.fill(); ctx.shadowBlur=0;
-        ctx.strokeStyle=sel?MS.ink:MS.stopLine; ctx.lineWidth=sel?2:1; ctx.stroke();
-        ctx.fillStyle=MS.ink; ctx.textBaseline='middle'; ctx.fillText(name,px-nw/2,cy+11); boxHits.push({x0:cx,y0:cy,x1:cx+cw,y1:cy+18,s:g.stops[0],more:true,grp:true});
+        boxes.push([cx-3,cy-3,cx+cw+3,cy+chh+3]); cards.push([cx-6,cy-6,cx+cw+6,cy+chh+6]);
+        ctx.shadowColor='rgba(0,0,0,.22)'; ctx.shadowBlur=10; ctx.shadowOffsetY=2; ctx.fillStyle=MS.stopFill; rr_(cx,cy,cw,chh,tube?12:10); ctx.fill(); ctx.shadowBlur=0; ctx.shadowOffsetY=0;
+        ctx.strokeStyle=sel?MS.ink:tube?tcol:MS.stopLine; ctx.lineWidth=sel?2:tube?1.6:1; ctx.stroke();
+        if(tube) tubeGlyph(px-nw/2+6,cy+11,tcol);
+        ctx.fillStyle=MS.ink; ctx.textBaseline='middle'; ctx.fillText(name.replace(/^/,''),px-nw/2+gw,cy+11); boxHits.push({x0:cx,y0:cy,x1:cx+cw,y1:cy+18,s:g.stops[0],more:true,grp:true});
         ctx.font='700 10.5px Inter,sans-serif';
         rows.forEach((row,ix)=>{ let x=px-rowW[ix]/2; const y=cy+20+ix*18;
           for(const e of row){ const r=D.routes[e.ri], w=bw(e); ctx.fillStyle=r[2]; rr_(x,y,w,16,4); ctx.fill(); const on=sel&&state.stopSel&&state.stopSel.pats&&e.pats.some(q=>state.stopSel.pats.has(q)); ctx.strokeStyle=on?MS.ink:MS.halo; ctx.lineWidth=on?2:1.2; ctx.stroke();
@@ -1085,7 +1129,7 @@ function render(){
         const ws=show.map(e=>ctx.measureText(D.routes[e.ri][0]).width+18); if(more) ws.push(ctx.measureText('+'+more).width+8);
         const tot=ws.reduce((a,b)=>a+b,0)+2*(ws.length-1); let x=px-tot/2; const bh=16, y=py-bh/2;
         const bx=[x-2,y-2,x+tot+2,y+bh+2]; const sel=state.stopSel&&state.stopSel.stops.includes(i);
-        if(hit(bx)&&!sel){ const gg=searchIdx[stopGroup[i]]; if(!(gg.term&&view.s>=ZONE_S)){ ctx.fillStyle=routeColor(rs[0].ri); ctx.beginPath(); ctx.arc(px,py,3,0,7); ctx.fill(); } continue; }
+        if(hit(bx)&&!sel){ const gg=searchIdx[stopGroup[i]]; if(!cards.some(c=>px>c[0]&&px<c[2]&&py>c[1]&&py<c[3])&&!boxes.some(o=>px>o[0]-4&&px<o[2]+4&&py>o[1]-4&&py<o[3]+4)){ /* never draw a dot over another stop box */ ctx.fillStyle=routeColor(rs[0].ri); ctx.beginPath(); ctx.arc(px,py,3,0,7); ctx.fill(); } continue; }
         boxes.push(bx);
         if(sel&&!(state.stopSel&&state.stopSel.pats)){ ctx.strokeStyle=MS.ink; ctx.lineWidth=2; rr_(x-3,y-3,tot+6,bh+6,6); ctx.stroke(); }
         drawBoxes(i,show,more,px,py,y,ws,sel);
@@ -1099,7 +1143,7 @@ function render(){
         for(const row of rows){ const ws=row.map(e=>ctx.measureText(D.routes[e.ri][0]).width+18); drawBoxes(exp,row,0,px,py,y,ws,true); y+=18; } }
       ctx.textBaseline='alphabetic';
       // terminal / station names, placed in a free spot around the centre
-      for(const g of searchIdx){ if(g.stops.length<2||!g.tube||g.term)continue; const [px,py]=w2s(g.x,g.y); if(px<-200||px>W+50||py<-30||py>H+30)continue;
+      for(const g of searchIdx){ if(true)continue; const [px,py]=w2s(g.x,g.y); if(px<-200||px>W+50||py<-30||py>H+30)continue;
         if(hlStops&&!g.stops.some(s=>hlStops.has(s))) continue;
         ctx.font='700 13px Inter,sans-serif'; const w=ctx.measureText(g.name).width; const z=termZones&&view.s>=ZONE_S&&termZones.find(z=>z.g===g);
         const dys=[5,-22,30,-46,54]; if(z){ let t=Infinity,bt=-Infinity; for(const [hx,hy] of z.h){ const sy=w2s(hx,hy)[1]; t=Math.min(t,sy); bt=Math.max(bt,sy); } dys.push(t-8-py, bt+16-py); }   // terminal area: also just above or below it
@@ -1122,6 +1166,8 @@ function render(){
     ctx.fillStyle=c; ctx.strokeStyle=MS.pinLine; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(px,py); ctx.arc(px,py-16,9,Math.PI*0.75,Math.PI*0.25); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(px,py-16,3.5,0,7); ctx.fill(); }
 }
 function lum(c){ const m=/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(c||''); if(!m) return 0.5; return (0.299*parseInt(m[1],16)+0.587*parseInt(m[2],16)+0.114*parseInt(m[3],16))/255; }
+// the glass tube of Curitiba's tube stations: a small capsule
+function tubeGlyph(cx,cy,col,sc=1){ const w=12*sc, h=7*sc; ctx.fillStyle=col; rr_(cx-w/2,cy-h/2,w,h,h/2); ctx.fill(); ctx.fillStyle='rgba(255,255,255,.85)'; rr_(cx-w/2+2*sc,cy-h/2+1.6*sc,w-4*sc,1.6*sc,0.8*sc); ctx.fill(); }
 function rr_(x,y,w,hh,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+hh,r); ctx.arcTo(x+w,y+hh,x,y+hh,r); ctx.arcTo(x,y+hh,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
 const boxHits=[]; const _pp=new Map(); const _pl=new Map();
 const FADE=0.14;   // same faintness as the non-highlighted lines
@@ -1314,12 +1360,12 @@ function setupSearch(which){
   const inp=$(which+'In'), box=$(which+'Sugg'); let items=[], act=-1;
   const meItem=()=>({label:'My location',sub:state.me?(state.me.src==='gps'?tr('From your device'):tr('Set on this device · tap ◎ on the map to change')):tr('Tap the map once to set where you are'),x:state.me?state.me.x:0,y:state.me?state.me.y:0,kind:'me',sc:-99});
   const show=()=>{ const raw=inp.value.trim(); const q=norm(raw);
-    if(q.length<2||!searchIdx){ if(!searchIdx||(q&&!'my location minha localizacao'.includes(q))){box.style.display='none';return;} items=[meItem()]; act=-1; box.innerHTML=`<div data-i="0">📍 ${tr('My location')}<small>${esc(items[0].sub)}</small></div>`; box.style.display='block'; return; }
+    if(q.length<2||!searchIdx){ if(!searchIdx||(q&&!'my location minha localizacao'.includes(q))){box.style.display='none';return;} items=[meItem()]; act=-1; box.innerHTML=`<div data-i="0">${iconSVG('me')} ${tr('My location')}<small>${esc(items[0].sub)}</small></div>`; box.style.display='block'; return; }
     const words=q.split(/\s+/); const hasNum=/\d/.test(q);
     const stops=searchIdx.filter(g=>words.every(w=>g.n.includes(w))).map(g=>({label:g.name,sub:g.routes.slice(0,3).map(r=>D.routes[r][0]+' '+D.routes[r][1]).join(' · ')+(g.routes.length>3?' · '+tr(g.routes.length>4?'+{n} more lines':'+{n} more line',{n:g.routes.length-3}):''),x:g.x,y:g.y,kind:'stop',
       sc:(g.n.startsWith(q)?-0.5:0.4)+(g.term?-2.4:0)+(g.tube?-0.6:0)-Math.min(g.routes.length,10)*0.02+(hasNum&&!/\d/.test(g.n)?1:0)}));
     items=addrSearch(raw).concat(stops).sort((a,b)=>a.sc-b.sc).slice(0,25); if('my location minha localizacao'.includes(q)||q.startsWith('my loc')) items.unshift(meItem());
-    const ic={stop:'🚏',addr:'📍',bairro:'🏘️',poi:'⭐',me:'🔵'};
+    const ic={stop:iconSVG('stop'),addr:iconSVG('pin'),bairro:iconSVG('home'),poi:iconSVG('pin'),me:iconSVG('me')};
     act=-1; box.innerHTML=items.length?items.map((g,i)=>`<div data-i="${i}">${(g.icon||ic[g.kind])} ${esc(dl(g.label))}<small>${esc(g.sub)}</small></div>`).join(''):`<div style="cursor:default;color:var(--muted)">${tr('Nothing found. Check the spelling, or tap Map.')}</div>`;
     box.style.display='block'; };
   const choose=i=>{ const g=items[i]; if(!g)return; box.style.display='none'; inp.blur();
@@ -1425,14 +1471,14 @@ function plan(laterFrom){
 }
 function fitItin(){ const it=state.itins[state.sel]; state.reveal={it,t:performance.now()+260}; const pts=[]; it.legs.forEach(l=>pts.push(...legPoints(l))); fitTo(pts); }
 function lineChip(ri){ const r=D.routes[ri]; return `<span class="chip" style="background:${r[2]};color:${r[4]||'#fff'}">${esc(r[0])}</span>`; }
-function itinChips(it){ return it.legs.filter(l=>(l.type==='ride'&&!l.cont)||(l.type==='walk'&&!l.hide&&l.dur>=120)).map(l=> l.type==='ride'? `<span class="cg">${lineChip(D.pats[l.p].route)}<span class="lname">${esc(D.routes[D.pats[l.p].route][1])}</span></span>` : `<span class="chip walk">🚶 ${Math.round(l.dur/60)}</span>`).join('<span class="arrow">›</span>'); }
+function itinChips(it){ return it.legs.filter(l=>(l.type==='ride'&&!l.cont)||(l.type==='walk'&&!l.hide&&l.dur>=120)).map(l=> l.type==='ride'? `<span class="cg">${lineChip(D.pats[l.p].route)}<span class="lname">${esc(D.routes[D.pats[l.p].route][1])}</span></span>` : `<span class="chip walk">${mono('walk',13)}${Math.round(l.dur/60)}</span>`).join('<span class="arrow">›</span>'); }
 function itinMeta(it){ const tx=it.rides>1?tr(it.rides>2?'{n} transfers':'{n} transfer',{n:it.rides-1}):(it.rides===1?tr('direct'):''); const w=Math.round((it.walk||0)/60); return [durTxt(it.end-it.start),tx,w?tr('{n} min walk',{n:w}):'',it.walkOnly?'':fareShort(it)].filter(Boolean).join(' · '); }
 function renderResults(){ saveSoon();
   const b=$('body');
   if(!state.itins.length){ b.innerHTML=state.arriveBy!=null?`<div class="msg">${tr('No trip found that arrives by {t} on this day. Try a later arrival time.',{t:fmt(state.arriveBy)})}</div>`:`<div class="msg">${tr('No bus connection found from {t} on this day. Try a later time, or a start or destination closer to a bus stop (within {m} m).',{t:fmt(state.t0),m:ACC?600:MAX_ACCESS})}</div>`; draw(); return; }
   if(state.view==='detail'){ const it=state.itins[state.sel];
     b.innerHTML=`<div class="dtop"><button class="btn ghost mini" id="back">${tr('← All options')}</button></div>
-      <div class="opt sel nohover"><div class="top"><span class="tt">${fmt(it.start)} → ${fmt(it.end)}</span>${it.tag?`<span class="otag">${it.tag}</span>`:''}<span class="lvpill" id="lvp" ${liveHas()?'':'hidden'}><i></i>${tr('Live')}</span></div><div class="dur" style="margin-top:2px">${itinMeta(it)}</div><div class="chips">${itinChips(it)}</div>${alertHTML(it)}${legsHTML(it)}${it.walkOnly?'':`<div class="fare">${esc(fareNote(it))}</div>`}</div>
+      <div class="opt sel nohover"><div class="top"><span class="tt">${fmt(it.start)} → ${fmt(it.end)}</span>${it.tag?`<span class="otag">${it.tag}</span>`:''}<span class="lvpill" id="lvp" ${liveHas()?'':'hidden'}><i></i>${tr('Live')}</span></div><div class="dur" style="margin-top:2px">${itinMeta(it)}</div><div class="chips">${itinChips(it)}</div>${alertHTML(it)}${legsHTML(it)}${it.walkOnly?'':`<div class="fare">${mono('card',15)+' '+esc(fareNote(it))}</div>`}</div>
       <div class="foot">${tr(LIVE_URL?'Times are URBS scheduled times; <b>Live</b> lines use the buses’ GPS positions, updated every 15 s. Times between URBS timing points are estimated from distance, and buses can run early or late in traffic.':'Times are URBS scheduled times. Times between URBS timing points are estimated from distance, and buses can run early or late in traffic.')}</div>`;
     if(state.anim==='in'){ b.firstElementChild&&[...b.children].forEach(c=>c.classList.add('slideIn')); state.anim=null; }
     $('back').onclick=()=>{ state.view='list'; state.anim='back'; renderResults(); };
@@ -1470,7 +1516,7 @@ function legsHTML(it){
       const to=l.to==='dest'? state.to.label : SNAME[l.to];
       const from=l.from==='orig'? state.from.label : SNAME[l.from];
       const same=from===to; const wp=legPoints(l); const m=Math.round(((wp&&wp.len)||l.dur*WALK/DETOUR)/10)*10;
-      h+=`<div class="leg"><div class="t">${fmt(l.start)}</div><div class="bar walk" style="--c:var(--walk)"></div><div class="d"><b>${l.from==='orig'?esc(dl(from)):(same?tr('Change platform'):tr('Walk'))}</b><small>🚶 ${same?tr('Inside {s}, ',{s:esc(to)}):tr('Walk ')}${Math.max(1,Math.round(l.dur/60))} min${m>=20&&!same?tr(' (~{m} m) to {s}',{m,s:esc(dl(to))}):''}</small></div></div>`;
+      h+=`<div class="leg"><div class="t">${fmt(l.start)}</div><div class="bar walk" style="--c:var(--walk)"></div><div class="d"><b>${l.from==='orig'?esc(dl(from)):(same?tr('Change platform'):tr('Walk'))}</b><small>${mono('walk',13)} ${same?tr('Inside {s}, ',{s:esc(to)}):tr('Walk ')}${Math.max(1,Math.round(l.dur/60))} min${m>=20&&!same?tr(' (~{m} m) to {s}',{m,s:esc(dl(to))}):''}</small></div></div>`;
     } else {
       if(l.cont) return;                                   // merged into the ride it continues
       // this ride plus any "same bus continues" segments that follow it
@@ -1514,7 +1560,7 @@ async function liveTick(){ live.timer=null; const key=live.key; if(!key) return;
     const seen=new Set(), now=performance.now();
     for(const [id,line,la,lo,dthr,st,sent,dest,dtime] of j.b||[]){ seen.add(id); const x=(lo-LON0)*KX, y=(la-LAT0)*KY; let b=live.buses.get(id);
       if(!b){ b={id,x,y,fx:x,fy:y,t0:0,ang:null}; live.buses.set(id,b); }
-      else if(Math.hypot(b.x-x,b.y-y)>3){ const c=busPos(b,now); b.fx=c[0]; b.fy=c[1]; if(Math.hypot(x-b.x,y-b.y)>15) b.ang=Math.atan2(y-b.y,x-b.x); b.x=x; b.y=y; b.t0=now; }
+      else if(Math.hypot(b.x-x,b.y-y)>3){ const c=busPos(b,now); (b.trail=b.trail||[]).push([b.x,b.y]); if(b.trail.length>3) b.trail.shift(); b.fx=c[0]; b.fy=c[1]; if(Math.hypot(x-b.x,y-b.y)>15) b.ang=Math.atan2(y-b.y,x-b.x); b.x=x; b.y=y; b.t0=now; }
       Object.assign(b,{line,dthr,st,sent,dest,dtime}); }
     for(const id of [...live.buses.keys()]) if(!seen.has(id)) live.buses.delete(id);
     liveMatch(); liveDOM(); alertLive(); liveReveal(); if(busCardId) busCardFill(); draw();
@@ -1578,16 +1624,20 @@ function drawLive(top){ if(!top) liveHits.length=0; if(!live.key||!live.ok){ if(
   const list=[...live.buses.values()].filter(b=>b.rel&&!!b.rel.mine===!!top).sort((a,b)=>(a.rel.mine?1:0)-(b.rel.mine?1:0));
   const placed=[];
   for(const b of list.reverse()){ const [x,y]=busPos(b,now); const [px,py]=w2s(x,y); if(px<-30||px>W+30||py<-30||py>H+30) continue;
-    const r=b.rel, w=Math.max(30,ctx.measureText(r.txt).width+22), h=18;
-    if(!r.mine&&placed.some(q=>Math.abs(q[0]-px)<w*0.8&&Math.abs(q[1]-py)<h*0.9)) continue; placed.push([px,py]); liveHits.push({px,py,w,h,id:b.id});
-    if(r.mine){ const ph=(now%1600)/1600; draw(); ctx.globalAlpha=0.45*(1-ph); ctx.fillStyle=r.col; ctx.beginPath(); ctx.arc(px,py,12+ph*16,0,7); ctx.fill(); ctx.globalAlpha=1; }
-    // heading notch
-    if(b.ang!=null){ const a=-b.ang, cx=px+Math.cos(a)*(w/2+3), cy=py+Math.sin(a)*(h/2+3); ctx.fillStyle=MS.ink; ctx.beginPath(); ctx.moveTo(cx+Math.cos(a)*5,cy+Math.sin(a)*5); ctx.lineTo(cx+Math.cos(a+2.3)*5,cy+Math.sin(a+2.3)*5); ctx.lineTo(cx+Math.cos(a-2.3)*5,cy+Math.sin(a-2.3)*5); ctx.closePath(); ctx.fill(); }
-    ctx.shadowColor='rgba(0,0,0,.35)'; ctx.shadowBlur=6; ctx.fillStyle=r.col; rr_(px-w/2,py-h/2,w,h,6); ctx.fill(); ctx.shadowBlur=0;
-    ctx.strokeStyle=r.mine?MS.ink:'#fff'; ctx.lineWidth=2; ctx.stroke();
-    // little bus glyph + line number
-    const gx=px-w/2+5, gy=py-4; ctx.fillStyle='#fff'; rr_(gx,gy,8,8,2); ctx.fill(); ctx.fillStyle=r.col; ctx.fillRect(gx+1.5,gy+1.5,5,2.5);
-    ctx.fillStyle='#fff'; ctx.fillText(r.txt,gx+11,py+0.5); }
+    const r=b.rel, R0=r.mine?13:11.5, w=R0*2+4, h=R0*2+4;
+    if(!r.mine&&placed.some(q=>Math.hypot(q[0]-px,q[1]-py)<R0*1.7)) continue; placed.push([px,py]); liveHits.push({px,py,w,h,id:b.id});
+    // fading trail of its last positions
+    if(b.trail&&b.trail.length){ const tp=[...b.trail.map(q=>w2s(q[0],q[1])),[px,py]]; ctx.lineCap='round'; ctx.strokeStyle=r.col;
+      for(let i=1;i<tp.length;i++){ ctx.globalAlpha=0.12+0.3*i/tp.length; ctx.lineWidth=3+3*i/tp.length; ctx.beginPath(); ctx.moveTo(tp[i-1][0],tp[i-1][1]); ctx.lineTo(tp[i][0],tp[i][1]); ctx.stroke(); } ctx.globalAlpha=1; }
+    if(r.mine){ const ph=(now%1600)/1600; draw(); ctx.globalAlpha=0.4*(1-ph); ctx.fillStyle=r.col; ctx.beginPath(); ctx.arc(px,py,R0+2+ph*16,0,7); ctx.fill(); ctx.globalAlpha=1; }
+    const ring=r.mine?MS.ink:'#fff';
+    // pointer in the direction it is driving
+    if(b.ang!=null){ const a=-b.ang, tx=px+Math.cos(a)*(R0+7), ty=py+Math.sin(a)*(R0+7);
+      ctx.beginPath(); ctx.moveTo(tx,ty); ctx.lineTo(px+Math.cos(a+0.55)*(R0-1),py+Math.sin(a+0.55)*(R0-1)); ctx.lineTo(px+Math.cos(a-0.55)*(R0-1),py+Math.sin(a-0.55)*(R0-1)); ctx.closePath();
+      ctx.fillStyle=r.col; ctx.strokeStyle=ring; ctx.lineWidth=2; ctx.lineJoin='round'; ctx.stroke(); ctx.fill(); }
+    ctx.shadowColor='rgba(0,0,0,.35)'; ctx.shadowBlur=6; ctx.shadowOffsetY=1; ctx.fillStyle=r.col; ctx.beginPath(); ctx.arc(px,py,R0,0,7); ctx.fill(); ctx.shadowBlur=0; ctx.shadowOffsetY=0;
+    ctx.strokeStyle=ring; ctx.lineWidth=2.2; ctx.stroke();
+    ctx.font=`800 ${r.txt.length>3?8.5:r.mine?10.5:9.5}px Inter,sans-serif`; ctx.textAlign='center'; ctx.fillStyle=lum(r.col)>0.62?'#1b1f1d':'#fff'; ctx.fillText(r.txt,px,py+0.5); ctx.textAlign='left'; }
   ctx.textBaseline='alphabetic'; if(top) busCardPos(); }
 
 /* ================= leave alerts =================
@@ -1608,11 +1658,11 @@ function alertTexts(a){ const t=fmtDown(a.bus), w=Math.max(1,Math.ceil(a.walk*WA
   const body=a.walk>=45?tr('Walk {w} min to {stop} for the {line} at {t}.',{w,stop:a.stop,line:a.line,t}):tr('The {line} is due at {stop} at {t}.',{stop:a.stop,line:a.line,t});
   return [{tag:'soon',t:a.leave-ALERT_SOON*1000,title:tr('Leave in 5 min'),body},{tag:'leave',t:a.leave,title:tr('Time to leave'),body}]; }
 function alertHTML(it){ if(alertSt&&alertSt.sig===itinSig(it)+'|'+it.start){ return `<div class="alertBox" id="alertBox"></div>`; }
-  return alertEligible(it)?`<button class="btn ghost alertBtn" id="alertBtn">🔔 ${tr('Remind me when to leave')}</button>`:''; }
+  return alertEligible(it)?`<button class="btn ghost alertBtn" id="alertBtn">${mono('bell',16)} ${tr('Remind me when to leave')}</button>`:''; }
 function alertBoxFill(){ const el=$('alertBox'); if(!el||!alertSt) return; const m=Math.floor((alertSt.leave-Date.now())/60000);
   const when=m<=0?`<b>${tr('Leave now')}</b>`:tr('Leave at <b>{t}</b> · in {m} min',{t:fmtDown(alertSt.leaveSec),m});
   el.className='alertBox'+(m<=0?' now':m<=5?' soon':'');
-  el.innerHTML=`<span>🔔 ${when}<small>${alertSt.push?tr('You’ll get a notification, even with the screen locked.'):alertSt.hint?alertSt.hint:tr('Keep this page open to be alerted.')}</small></span><button class="ib" id="alertOff" title="${tr('Cancel the alert')}">✕</button>`;
+  el.innerHTML=`<span>${mono('bell',14)} ${when}<small>${alertSt.push?tr('You’ll get a notification, even with the screen locked.'):alertSt.hint?alertSt.hint:tr('Keep this page open to be alerted.')}</small></span><button class="ib" id="alertOff" title="${tr('Cancel the alert')}">✕</button>`;
   $('alertOff').onclick=cancelAlert; }
 const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
@@ -1668,7 +1718,7 @@ function busCardPos(){ const el=$('busCard'); if(!el||el.hidden||!busCardId) ret
   el.style.left=Math.max(130,Math.min(innerWidth-130,rc.left+px))+'px'; el.style.top=(rc.top+py)+'px'; }
 // show your bus on the map as soon as it is found (once per trip)
 function liveReveal(){ const it=liveItin(); if(!it||live.revealed===it) return; for(const [li,c] of live.legs){ if(!c.mine) continue;
-    live.revealed=it; const l=it.legs[li], st=D.pats[l.p].stops[l.fromPos], pts=[[c.b.x,c.b.y],markerPos(st)]; if(state.from) pts.push([state.from.x,state.from.y]);
+    live.revealed=it; const l=it.legs[li], st=D.pats[l.p].stops[l.fromPos], pts=[[c.b.x-450,c.b.y-450],[c.b.x+450,c.b.y+450],markerPos(st)]; if(state.from) pts.push([state.from.x,state.from.y]);
     const [px,py]=w2s(c.b.x,c.b.y); const {padL,padB}=panelPad();   // the part of the map not under the panel
     if(px<padL+30||px>W-60||py<40||py>H-padB-30) fitTo(pts); return; } }
 /* ------- stop board ------- */
