@@ -273,7 +273,7 @@ button{ -webkit-tap-highlight-color:transparent }
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-08.6";
+const APP_VERSION="2026-12-08.7";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -570,7 +570,7 @@ const cv=$('map'), ctx=cv.getContext('2d');
 let W=0,H=0,DPR=1; const view={x:0,y:-1500,s:0.06}; // s px per metre
 let routePaths=[], routeShapes=new Map(); const legCache=new Map();
 const COLORS={VERMELHA:'#d0312d',AMARELA:'#e8b10b',LARANJA:'#ef7d1a',VERDE:'#2f9d57',PRATA:'#8f969c',CINZA:'#8f969c',AZUL:'#2369c2',BRANCA:'#9aa3a8',MADRE:'#8f6bb5',ROXA:'#8f6bb5',BEGE:'#c9a36b',PRETA:'#2e3236',ROSA:'#d65a96',VINHO:'#8b2d3b'};
-function routeColor(ri){ const r=D.routes[ri]; return r[2]||'#888'; }
+function routeColor(ri){ const r=D.routes[ri], c=r[2]||'#888'; return THEME==='dark'&&(c==='#8f969c'||c==='#9aa3a8')?'#d3d9dc':c; }
 /* ---- street network shared by the lines: chains of street between junctions, each with the lines using it ----
    Lines sharing a street are drawn side by side ("lanes"), each in its own colour, so a busy avenue reads as a
    bundle of parallel lines instead of one smudge. */
@@ -590,29 +590,50 @@ function offsetLine(pts,d){ if(!d) return pts; const n=pts.length, out=new Array
     const cos=Math.max(0.5,nx*-ay+ny*ax); out[i]=[q[0]+nx*d/cos, q[1]+ny*d/cos]; }
   return out; }
 const laneBucket=()=>Math.round(Math.log(view.s)/Math.log(1.3));
-const _netCache=new Map();
-// the whole network, one Path2D per line, with lanes for the current zoom
-function netPaths(){ if(!CH) return routePaths; if(view.s<0.22) return netPathsAt(null);
-  return netPathsAt(laneBucket()); }
+let patsByRoute=null;
+function routePats(ri){ if(!patsByRoute){ patsByRoute=new Map(); D.pats.forEach((P,pi)=>{ if(!patsByRoute.has(P.route)) patsByRoute.set(P.route,[]); patsByRoute.get(P.route).push(pi); }); } return patsByRoute.get(ri)||[]; }
+// cut `t` metres off both ends of a polyline (short pieces keep their middle)
+function trimEnds(pts,t){ if(!t||pts.length<2) return pts; let L=0; for(let i=1;i<pts.length;i++) L+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
+  t=Math.min(t,L*0.3); if(t<=0) return pts; const at=d=>{ let acc=0; for(let i=1;i<pts.length;i++){ const l=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]); if(acc+l>=d){ const f=(d-acc)/(l||1); return [i,[pts[i-1][0]+(pts[i][0]-pts[i-1][0])*f,pts[i-1][1]+(pts[i][1]-pts[i-1][1])*f]]; } acc+=l; } return [pts.length-1,pts[pts.length-1]]; };
+  const [i0,p0]=at(t), [i1,p1]=at(L-t); return [p0,...pts.slice(i0,i1),p1]; }
+// one Path2D per item; each of its patterns becomes one continuous line, so a lane change is a short diagonal, not a step
+// per line (or set of patterns): its streets and the places where one street leads into the next (zoom-independent)
+const _topo=new Map();
+function patTopo(key,pats){ let t=_topo.get(key); if(t) return t; const ch=new Set(), lk=new Set(), links=[];
+  for(const pi of pats){ const P=D.pats[pi]; if(!P.path) continue; let prev=0;
+    for(const r of P.path){ ch.add(Math.abs(r)-1); if(prev){ const a=Math.min(prev,r), b=Math.max(prev,r), code=(a+30000)*60000+(b+30000); if(!lk.has(code)){ lk.add(code); links.push(prev,r); } } prev=r; } }
+  t={chains:[...ch],links}; _topo.set(key,t); return t; }
+// one Path2D per item: its streets moved into their lane and trimmed, plus short diagonal links between them
+function lanePaths(items,offOf,trimW){
+  return items.map((it,j)=>{ const p=new Path2D(), T=patTopo(it.tk,it.pats), segs=new Map();
+    for(const k of T.chains){ const pts=trimEnds(offsetLine(CH[k],offOf(j,k)),trimW); segs.set(k,pts); p.moveTo(pts[0][0],-pts[0][1]); for(let i=1;i<pts.length;i++) p.lineTo(pts[i][0],-pts[i][1]); }
+    if(trimW) for(let i=0;i<T.links.length;i+=2){ const r1=T.links[i], r2=T.links[i+1]; const a=segs.get(Math.abs(r1)-1), b=segs.get(Math.abs(r2)-1);
+      const e=r1>0?a[a.length-1]:a[0], st=r2>0?b[0]:b[b.length-1]; p.moveTo(e[0],-e[1]); p.lineTo(st[0],-st[1]); }
+    return p; }); }
+const _netCache=new Map(); let _netPending=null;
+// while zooming, keep showing the nearest ready zoom level and build the exact one when the browser is idle
+function netPaths(){ if(!CH) return routePaths; if(view.s<0.22) return netPathsAt(null); const bk=laneBucket(); const r=_netCache.get(bk); if(r) return r;
+  let near=null,nd=1e9; for(const [k,v] of _netCache){ if(k==='c') continue; const d=Math.abs(k-bk); if(d<nd){ nd=d; near=v; } }
+  if(!near) return netPathsAt(bk);
+  if(_netPending!==bk){ _netPending=bk; const job=()=>{ if(_netPending===bk){ netPathsAt(bk); _netPending=null; draw(); } }; if(window.requestIdleCallback) requestIdleCallback(job,{timeout:300}); else setTimeout(job,120); }
+  return near; }
 function netPathsAt(bk){ const key=bk==null?'c':bk; let r=_netCache.get(key); if(r) return r;
-  const s=bk==null?0:Math.pow(1.3,bk), sp=bk==null?0:Math.min(2.4,Math.max(1.4,1+s*1.1))/s;     // lane spacing: ~1.5–3 px on screen
-  const pths=new Map();
-  const band=bk==null?0:(5+s*22)/s;                 // a busy street never gets wider than this on screen
-  for(let k=0;k<CH.length;k++){ const rs=chainRoutes[k]; const n=rs.length; if(!n) continue; const sk=Math.min(sp,band/n);
-    const sg=routeSign.get(rs[0]).get(k)||1;      // left/right as seen by the first line travelling it
-    rs.forEach((ri,j)=>{ const pts=offsetLine(CH[k],(j-(n-1)/2)*sk*sg); let p=pths.get(ri); if(!p) pths.set(ri,p=new Path2D());
-      p.moveTo(pts[0][0],-pts[0][1]); for(let i=1;i<pts.length;i++) p.lineTo(pts[i][0],-pts[i][1]); }); }
+  const s=bk==null?0:Math.pow(1.3,bk), sp=bk==null?0:Math.min(2.4,Math.max(1.4,1+s*1.1))/s, band=bk==null?0:(5+s*22)/s;
+  const unit=new Float32Array(CH.length); for(let k=0;k<CH.length;k++){ const rs=chainRoutes[k], n=rs.length; if(!n) continue; unit[k]=Math.min(sp,band/n)*(routeSign.get(rs[0]).get(k)||1); }
+  const ris=[...routeChains.keys()];
+  const paths=lanePaths(ris.map(ri=>({tk:'r'+ri,pats:routePats(ri)})),(j,k)=>{ if(!unit[k]) return 0; const rs=chainRoutes[k]; return (rs.indexOf(ris[j])-(rs.length-1)/2)*unit[k]; }, bk==null?0:7/s);
   const order=c=>({EXPRESSO:9,'LIGEIRÃO':8,LIGEIRINHO:7,INTERBAIRROS:6,TRONCAL:5}[c]||1);
-  r=[...pths].map(([ri,p])=>({ri,p,cat:D.routes[ri][3]})).sort((a,b)=>order(a.cat)-order(b.cat));
-  if(_netCache.size>8) _netCache.delete(_netCache.keys().next().value); _netCache.set(key,r); return r; }
+  r=ris.map((ri,j)=>({ri,p:paths[j],cat:D.routes[ri][3]})).sort((a,b)=>order(a.cat)-order(b.cat));
+  if(_netCache.size>10) _netCache.delete(_netCache.keys().next().value); _netCache.set(key,r); return r; }
 // selected lines or directions, with lanes among themselves only; wpx = line width on screen
 const _selCache=new Map();
-function selPaths(items,wpx){ // items: [{ri, chains:[k...] , pi?}]
+function selPaths(items,wpx){ // items: [{id, ri, chains: Map(chain -> sign), pats:[pi...]}]
   const key=items.map(i=>i.id).join(',')+'|'+laneBucket()+'|'+wpx; let r=_selCache.get(key); if(r) return r;
   const use=new Map(); items.forEach((it,j)=>{ for(const k of it.chains.keys()){ let a=use.get(k); if(!a) use.set(k,a=[]); if(!a.includes(j)) a.push(j); } });
   let maxN=1; for(const a of use.values()) maxN=Math.max(maxN,a.length);
-  const lanePx=Math.min(wpx,Math.max(2,40/maxN)), sp=lanePx/view.s; const paths=items.map(()=>new Path2D());
-  for(const [k,a] of use){ a.sort((x,y)=>x-y); const sg=items[a[0]].chains.get(k)||1; a.forEach((j,q)=>{ const pts=offsetLine(CH[k],(q-(a.length-1)/2)*sp*sg); const p=paths[j]; p.moveTo(pts[0][0],-pts[0][1]); for(let i=1;i<pts.length;i++) p.lineTo(pts[i][0],-pts[i][1]); }); }
+  const lanePx=Math.min(wpx,Math.max(2,40/maxN)), sp=lanePx/view.s; const off=new Map();
+  for(const [k,a] of use){ a.sort((x,y)=>x-y); const sg=items[a[0]].chains.get(k)||1; a.forEach((j,q)=>off.set(j+'|'+k,(q-(a.length-1)/2)*sp*sg)); }
+  const paths=lanePaths(items.map(it=>({tk:it.id,pats:it.pats})),(j,k)=>off.get(j+'|'+k)||0, maxN>1?6/view.s:0);
   r={paths,lanePx}; if(_selCache.size>6) _selCache.delete(_selCache.keys().next().value); _selCache.set(key,r); return r; }
 // points along a pattern from stop position a to stop position b
 function patPts(P,a,b){ const out=[]; const i0=P.sidx[a], i1=P.sidx[b];
@@ -668,11 +689,11 @@ async function loadPlaces(){ try{ const r=await fetch('places.json?v='+APP_VERSI
   for(const g of placeGrid.values()) g.sort((a,b)=>(PRIO[PL[a].cat]||8)-(PRIO[PL[b].cat]||8));
   draw(); }catch(e){ console.warn('places',e); } }
 function drawPlaces(){
-  placeHits.length=0; if(!placeGrid||view.s<1.0) return;
-  const [x0,y1]=s2w(0,0), [x1,y0]=s2w(W,H); const hl=selStops(); const occ=new Set(); const cell=24; let drawn=0;
+  placeHits.length=0; if(!placeGrid||view.s<1.3) return;
+  const [x0,y1]=s2w(0,0), [x1,y0]=s2w(W,H); const hl=selStops(); const occ=new Set(); const cell=view.s<2?72:view.s<3?44:24; let drawn=0;
   const vis=[]; for(let gx=Math.floor(x0/300);gx<=Math.floor(x1/300);gx++) for(let gy=Math.floor(y0/300);gy<=Math.floor(y1/300);gy++){ const g=placeGrid.get(gx+','+gy); if(g) for(const i of g) vis.push(i); }
   vis.sort((a,b)=>(PRIO[PL[a].cat]||8)-(PRIO[PL[b].cat]||8));
-  const minP=view.s<1.4?4:view.s<2.5?6:9;          // farther out: only the main kinds of places
+  const minP=view.s<2?3:view.s<3?5:9;          // farther out: only the main kinds of places
   ctx.save(); ctx.textAlign='center'; ctx.textBaseline='middle';
   const zs=visZones();
   for(const i of vis){ const p=PL[i]; if((PRIO[p.cat]||8)>minP) continue; const [px,py]=w2s(p.x,p.y); if(px<-20||px>W+20||py<-20||py>H+20) continue;
@@ -893,8 +914,8 @@ function render(){
     let wd=Math.min(4.5,Math.max(3,2.2+view.s*1.6));
     let items;
     if(CH){ let sel;
-      if(hp){ const by=new Map(); for(const pi of [...hp].sort((a,b)=>a-b)){ const P=D.pats[pi]; let it=by.get(P.route); if(!it) by.set(P.route,it={id:'',ri:P.route,chains:new Map()}); it.id+='p'+pi; for(const r of P.path){ const k=Math.abs(r)-1; if(!it.chains.has(k)) it.chains.set(k,r>0?1:-1); } } sel=[...by.values()]; }
-      else sel=[...hl].map(ri=>({id:'r'+ri,ri,chains:routeSign.get(ri)||new Map()}));
+      if(hp){ const by=new Map(); for(const pi of [...hp].sort((a,b)=>a-b)){ const P=D.pats[pi]; let it=by.get(P.route); if(!it) by.set(P.route,it={id:'',ri:P.route,chains:new Map(),pats:[]}); it.id+='p'+pi; it.pats.push(pi); for(const r of P.path){ const k=Math.abs(r)-1; if(!it.chains.has(k)) it.chains.set(k,r>0?1:-1); } } sel=[...by.values()]; }
+      else sel=[...hl].map(ri=>({id:'r'+ri,ri,chains:routeSign.get(ri)||new Map(),pats:routePats(ri)}));
       sel.sort((a,b)=>catRank(a.ri)-catRank(b.ri)||a.ri-b.ri); const sp=selPaths(sel,wd); wd=sp.lanePx; items=sel.map((x,j)=>({p:sp.paths[j],c:routeColor(x.ri)})); }
     else items=hp? [...hp].map(pi=>({p:patPath(pi),c:routeColor(D.pats[pi].route)})) : routePaths.filter(r=>hl.has(r.ri)).map(r=>({p:r.p,c:routeColor(r.ri)}));
     for(const it of items){ ctx.strokeStyle=THEME==='dark'?'rgba(0,0,0,.7)':'rgba(0,0,0,.35)'; ctx.lineWidth=(wd+2.5)/view.s; ctx.stroke(it.p); }
@@ -902,7 +923,7 @@ function render(){
     for(const it of items){ ctx.strokeStyle=it.c; ctx.lineWidth=wd/view.s; ctx.stroke(it.p); }
     ctx.restore(); ctx.save();
     // direction chevrons along the selected direction
-    if(hp) for(const pi of hp) drawChevrons(patLine(pi), wd);
+    if(hp) for(const pi of hp) drawChevrons(patLine(pi), wd, routeColor(D.pats[pi].route));
     ctx.translate(W/2,H/2); ctx.scale(view.s,view.s); ctx.translate(-view.x,view.y);
   }
   ctx.globalAlpha=1; ctx.restore();
@@ -910,11 +931,12 @@ function render(){
   drawLabels();
   drawItin();                 // trip route under the stop boxes
   drawPlaces();               // places under the stop boxes
+  drawLive(false);            // live buses under the stop boxes (your own bus goes on top, below)
   // stops: snapped onto their bus line; small dots at mid zoom, line-number boxes up close
   if(view.s>0.25){ const [x0,y1]=s2w(0,0), [x1,y0]=s2w(W,H); const m=60/view.s;
     const vis=[]; for(let i=0;i<N;i++){ if(SX[i]<x0-m||SX[i]>x1+m||SY[i]<y0-m||SY[i]>y1+m)continue; vis.push(i); }
     if(view.s<=0.9){ const rr=view.s>0.6?3.5:2.3; ctx.lineWidth=1;
-      const hlS=selStops(); for(const i of vis){ ctx.globalAlpha=(hlS&&!hlS.has(i))?FADE:1; const [wx,wy]=markerPos(i); const [px,py]=w2s(wx,wy); const rs=stopRoutes(i); ctx.fillStyle=MS.stopFill; ctx.strokeStyle=rs.length?routeColor(rs[0]):MS.stopLine; ctx.beginPath(); ctx.arc(px,py,rr,0,7); ctx.fill(); ctx.stroke(); } ctx.globalAlpha=1; }
+      const hlS=selStops(); for(const i of vis){ if(hlS&&!hlS.has(i)) continue; const [wx,wy]=markerPos(i); const [px,py]=w2s(wx,wy); const rs=stopRoutes(i); ctx.fillStyle=MS.stopFill; ctx.strokeStyle=rs.length?routeColor(rs[0]):MS.stopLine; ctx.beginPath(); ctx.arc(px,py,rr,0,7); ctx.fill(); ctx.stroke(); } ctx.globalAlpha=1; }
     else {
       ctx.lineJoin='round'; const boxes=[]; const doneGroup=new Set();
       const hit=bx=>boxes.some(o=>bx[0]<o[2]&&bx[2]>o[0]&&bx[1]<o[3]&&bx[3]>o[1]);
@@ -928,8 +950,31 @@ function render(){
         show.forEach((e,k)=>{ const r=D.routes[e.ri]; ctx.fillStyle=r[2]; rr_(x,y,ws[k],bh,4); ctx.fill(); const on=sel&&state.stopSel&&state.stopSel.pats&&e.pats.some(p=>state.stopSel.pats.has(p)); ctx.strokeStyle=on?MS.ink:MS.halo; ctx.lineWidth=on?2:1.5; ctx.stroke(); ctx.fillStyle=r[4]||'#fff'; ctx.fillText(r[0],x+4,y+bh/2+0.5); arrow_(x+ws[k]-7,y+bh/2,e.ang,r[4]||'#fff'); boxHits.push({x0:x,y0:y,x1:x+ws[k],y1:y+bh,s:i,ri:e.ri,e}); x+=ws[k]+2; });
         if(more){ const w=ws[ws.length-1]; ctx.fillStyle=MS.stopFill; rr_(x,y,w,bh,4); ctx.fill(); ctx.strokeStyle=MS.stopLine; ctx.lineWidth=1; ctx.stroke(); ctx.fillStyle=MS.ink; ctx.fillText('+'+more,x+4,y+bh/2+0.5); boxHits.push({x0:x-3,y0:y-3,x1:x+w+3,y1:y+bh+3,s:i,more:true}); } };
       const hlStops=selStops();
-      for(const i of order){ if(i===exp)continue; const rs=stopEntries(i); if(!rs.length)continue; const [wx,wy]=markerPos(i); const [px,py]=w2s(wx,wy);
-        ctx.globalAlpha=(hlStops&&!hlStops.has(i))?FADE:1;
+      const termStop=new Set();
+      for(const g of searchIdx){ if(!g.term||g.stops.length<2) continue; const [px,py]=w2s(g.x,g.y); if(px<-150||px>W+150||py<-120||py>H+120) continue;
+        for(const st of g.stops) termStop.add(st);
+        if(hlStops&&!g.stops.some(st=>hlStops.has(st))) continue;
+        const onlyR=state.stopSel&&state.stopSel.routes; const ents=[], seen=new Set(); for(const st of g.stops) for(const e of stopEntries(st)){ if(seen.has(e.ri)||(onlyR&&!onlyR.has(e.ri))) continue; seen.add(e.ri); ents.push({...e,s:st}); }
+        ents.sort((a,b)=>catRank(a.ri)-catRank(b.ri)||D.routes[a.ri][0].localeCompare(D.routes[b.ri][0]));
+        const PER=4, MAXR=3; let show=ents, more=0; if(ents.length>PER*MAXR){ show=ents.slice(0,PER*MAXR-1); more=ents.length-show.length; }
+        const rows=[]; for(let k=0;k<show.length;k+=PER) rows.push(show.slice(k,k+PER));
+        ctx.font='700 10.5px Inter,sans-serif'; const bw=e=>ctx.measureText(D.routes[e.ri][0]).width+18;
+        const rowW=rows.map((r,ix)=>r.reduce((a,e)=>a+bw(e)+2,-2)+(ix===rows.length-1&&more?ctx.measureText('+'+more).width+10:0));
+        const name=g.name.replace(/^Terminal /,'T. '); ctx.font='700 12px Inter,sans-serif'; const nw=ctx.measureText(name).width;
+        const cw=Math.max(nw,...rowW)+14, chh=20+rows.length*18+4, cx=px-cw/2, cy=py-chh/2;
+        const sel=state.stopSel&&g.stops.some(st=>state.stopSel.stops.includes(st));
+        boxes.push([cx-3,cy-3,cx+cw+3,cy+chh+3]);
+        ctx.shadowColor='rgba(0,0,0,.25)'; ctx.shadowBlur=8; ctx.fillStyle=MS.stopFill; rr_(cx,cy,cw,chh,8); ctx.fill(); ctx.shadowBlur=0;
+        ctx.strokeStyle=sel?MS.ink:MS.stopLine; ctx.lineWidth=sel?2:1; ctx.stroke();
+        ctx.fillStyle=MS.ink; ctx.textBaseline='middle'; ctx.fillText(name,px-nw/2,cy+11); boxHits.push({x0:cx,y0:cy,x1:cx+cw,y1:cy+18,s:g.stops[0],more:true,grp:true});
+        ctx.font='700 10.5px Inter,sans-serif';
+        rows.forEach((row,ix)=>{ let x=px-rowW[ix]/2; const y=cy+20+ix*18;
+          for(const e of row){ const r=D.routes[e.ri], w=bw(e); ctx.fillStyle=r[2]; rr_(x,y,w,16,4); ctx.fill(); const on=sel&&state.stopSel&&state.stopSel.pats&&e.pats.some(q=>state.stopSel.pats.has(q)); ctx.strokeStyle=on?MS.ink:MS.halo; ctx.lineWidth=on?2:1.2; ctx.stroke();
+            ctx.fillStyle=r[4]||'#fff'; ctx.fillText(r[0],x+4,y+8.5); arrow_(x+w-7,y+8,e.ang,r[4]||'#fff'); boxHits.push({x0:x,y0:y,x1:x+w,y1:y+16,s:e.s,ri:e.ri,e}); x+=w+2; }
+          if(ix===rows.length-1&&more){ const w=ctx.measureText('+'+more).width+8; ctx.fillStyle=MS.stopFill; rr_(x,y,w,16,4); ctx.fill(); ctx.strokeStyle=MS.stopLine; ctx.lineWidth=1; ctx.stroke(); ctx.fillStyle=MS.ink; ctx.fillText('+'+more,x+4,y+8.5); boxHits.push({x0:x-3,y0:y-3,x1:x+w+3,y1:y+19,s:g.stops[0],more:true,grp:true}); } });
+      }
+      for(const i of order){ if(i===exp||termStop.has(i))continue; const rs=stopEntries(i); if(!rs.length)continue; const [wx,wy]=markerPos(i); const [px,py]=w2s(wx,wy);
+        if(hlStops&&!hlStops.has(i)) continue;
         const show=rs.slice(0,rs.length>4?3:4); const more=rs.length-show.length;
         const ws=show.map(e=>ctx.measureText(D.routes[e.ri][0]).width+18); if(more) ws.push(ctx.measureText('+'+more).width+8);
         const tot=ws.reduce((a,b)=>a+b,0)+2*(ws.length-1); let x=px-tot/2; const bh=16, y=py-bh/2;
@@ -948,27 +993,29 @@ function render(){
         for(const row of rows){ const ws=row.map(e=>ctx.measureText(D.routes[e.ri][0]).width+18); drawBoxes(exp,row,0,px,py,y,ws,true); y+=18; } }
       ctx.textBaseline='alphabetic';
       // terminal / station names, placed in a free spot around the centre
-      for(const g of searchIdx){ if(g.stops.length<2||!(g.term||g.tube))continue; const [px,py]=w2s(g.x,g.y); if(px<-200||px>W+50||py<-30||py>H+30)continue;
-        ctx.globalAlpha=(hlStops&&!g.stops.some(s=>hlStops.has(s)))?FADE:1;
+      for(const g of searchIdx){ if(g.stops.length<2||!g.tube||g.term)continue; const [px,py]=w2s(g.x,g.y); if(px<-200||px>W+50||py<-30||py>H+30)continue;
+        if(hlStops&&!g.stops.some(s=>hlStops.has(s))) continue;
         ctx.font='700 13px Inter,sans-serif'; const w=ctx.measureText(g.name).width; const z=termZones&&view.s>=ZONE_S&&termZones.find(z=>z.g===g);
         const dys=[5,-22,30,-46,54]; if(z){ let t=Infinity,bt=-Infinity; for(const [hx,hy] of z.h){ const sy=w2s(hx,hy)[1]; t=Math.min(t,sy); bt=Math.max(bt,sy); } dys.push(t-8-py, bt+16-py); }   // terminal area: also just above or below it
         for(const dy of dys){ if(put(g.name,px-w/2,py+dy,'700 13px Inter,sans-serif',MS.ink)) break; } }
       ctx.globalAlpha=1;
       // names: terminals/stations once at the centre, street stops once per stop pair, placed under the boxes
       for(const i of vis){ const gi=stopGroup[i], g=searchIdx[gi]; if(g.stops.length>1&&(g.term||g.tube))continue; if(doneGroup.has(gi))continue;
-        const [wx,wy]=markerPos(i); const [px,py]=w2s(wx,wy); const t=stopLabel(SNAME[i]); ctx.font='500 11px Inter,sans-serif'; const w=ctx.measureText(t).width; ctx.globalAlpha=(hlStops&&!hlStops.has(i))?FADE:1;
+        const selS=state.stopSel&&state.stopSel.stops.includes(i); if(!selS&&(view.s<2.2||(hlStops&&!hlStops.has(i)))) continue;
+        const [wx,wy]=markerPos(i); const [px,py]=w2s(wx,wy); const t=stopLabel(SNAME[i]); ctx.font='500 11px Inter,sans-serif'; const w=ctx.measureText(t).width;
         if(put(t,px-w/2,py+21,'500 11px Inter,sans-serif',MS.stopText)) doneGroup.add(gi); } ctx.globalAlpha=1; }
   }
   // terminals labels
-  if(view.s>0.045 && view.s<=0.9 && searchIdx){ ctx.font='600 11px Inter,sans-serif'; for(const g of searchIdx){ if(!g.term)continue; const [px,py]=w2s(g.x,g.y); if(px<-50||px>W+50||py<-20||py>H+20)continue; ctx.fillStyle=MS.stopFill; ctx.strokeStyle=MS.ink; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(px,py,4.5,0,7); ctx.fill(); ctx.stroke(); if(view.s>0.08){ ctx.lineWidth=3; ctx.strokeStyle=MS.halo; ctx.strokeText(g.name.replace(/^Terminal\s*/i,'T. '),px+7,py+4); ctx.fillStyle=MS.ink; ctx.fillText(g.name.replace(/^Terminal\s*/i,'T. '),px+7,py+4);} } }
+  if(view.s>0.045 && view.s<=0.9 && searchIdx){ ctx.font='600 11px Inter,sans-serif'; const hlT=selStops(); for(const g of searchIdx){ if(!g.term)continue; if(hlT&&!g.stops.some(s=>hlT.has(s)))continue; const [px,py]=w2s(g.x,g.y); if(px<-50||px>W+50||py<-20||py>H+20)continue; ctx.fillStyle=MS.stopFill; ctx.strokeStyle=MS.ink; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(px,py,4.5,0,7); ctx.fill(); ctx.stroke(); if(view.s>0.08){ ctx.lineWidth=3; ctx.strokeStyle=MS.halo; ctx.strokeText(g.name.replace(/^Terminal\s*/i,'T. '),px+7,py+4); ctx.fillStyle=MS.ink; ctx.fillText(g.name.replace(/^Terminal\s*/i,'T. '),px+7,py+4);} } }
   // selected stop
   if(state.stopSel&&view.s<=0.9){ for(const s of state.stopSel.stops){ const [px,py]=w2s(...markerPos(s)); ctx.strokeStyle='#0b7a4b'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(px,py,9,0,7); ctx.stroke(); } }
-  drawLive();
+  drawLive(true);
   drawMe();
   // markers
   for(const [pt,c] of [[state.from,'#0b7a4b'],[state.to,'#c0392b']]){ if(!pt)continue; const [px,py]=w2s(pt.x,pt.y);
     ctx.fillStyle=c; ctx.strokeStyle=MS.pinLine; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(px,py); ctx.arc(px,py-16,9,Math.PI*0.75,Math.PI*0.25); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(px,py-16,3.5,0,7); ctx.fill(); }
 }
+function lum(c){ const m=/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(c||''); if(!m) return 0.5; return (0.299*parseInt(m[1],16)+0.587*parseInt(m[2],16)+0.114*parseInt(m[3],16))/255; }
 function rr_(x,y,w,hh,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+hh,r); ctx.arcTo(x+w,y+hh,x,y+hh,r); ctx.arcTo(x,y+hh,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
 const boxHits=[]; const _pp=new Map(); const _pl=new Map();
 const FADE=0.14;   // same faintness as the non-highlighted lines
@@ -979,12 +1026,13 @@ function selStops(){ const S=state.stopSel;
   else { D.pats.forEach(P=>{ if(S.routes.has(P.route)) for(const s of P.stops) set.add(s); }); }
   return set; }
 function patLine(pi){ let l=_pl.get(pi); if(l)return l; const P=D.pats[pi]; if(CH&&P.path){ l=patPts(P,0,P.stops.length-1); if(l.length>1){ _pl.set(pi,l); return l; } } const pts=P.stops.map(s=>[SX[s],SY[s]]); l=snapToShape(P.route,pts)||pts; _pl.set(pi,l); return l; }
-function drawChevrons(line,wd){ ctx.setTransform(DPR,0,0,DPR,0,0); const step=90; let acc=step/2;
+function drawChevrons(line,wd,col){ ctx.setTransform(DPR,0,0,DPR,0,0); const step=110; let acc=step/2; const ink=col&&lum(col)>0.62?'#1b1f1d':'#fff'; const hw=wd+5;
   for(let i=0;i<line.length-1;i++){ const [ax,ay]=w2s(line[i][0],line[i][1]), [bx,by]=w2s(line[i+1][0],line[i+1][1]); const L=Math.hypot(bx-ax,by-ay); if(!L)continue;
     if((ax<-50&&bx<-50)||(ax>W+50&&bx>W+50)||(ay<-50&&by<-50)||(ay>H+50&&by>H+50)){ acc=(acc+L)%step; continue; }
     let t=step-acc; while(t<L){ const x=ax+(bx-ax)*t/L, y=ay+(by-ay)*t/L; const an=Math.atan2(by-ay,bx-ax);
-      ctx.save(); ctx.translate(x,y); ctx.rotate(an); ctx.strokeStyle='#fff'; ctx.lineWidth=Math.max(1.6,wd*0.32); ctx.lineCap='round'; ctx.lineJoin='round';
-      const s=wd*0.42; ctx.beginPath(); ctx.moveTo(-s*0.6,-s); ctx.lineTo(s*0.5,0); ctx.lineTo(-s*0.6,s); ctx.stroke(); ctx.restore(); t+=step; }
+      ctx.save(); ctx.translate(x,y); ctx.rotate(an); ctx.lineCap='round'; ctx.lineJoin='round';
+      ctx.fillStyle=col||'#666'; ctx.beginPath(); ctx.arc(0,0,hw/2+1.5,0,7); ctx.fill(); ctx.strokeStyle=ink; ctx.lineWidth=1.8;
+      const s=hw*0.27; ctx.beginPath(); ctx.moveTo(-s*0.7,-s); ctx.lineTo(s*0.55,0); ctx.lineTo(-s*0.7,s); ctx.stroke(); ctx.restore(); t+=step; }
     acc=(acc+L)%step; } }
 function patPath(pi){ let p=_pp.get(pi); if(p)return p; const line=patLine(pi); p=new Path2D(); line.forEach(([x,y],i)=>i?p.lineTo(x,-y):p.moveTo(x,-y)); _pp.set(pi,p); return p; }
 const _sr=new Map();
@@ -1099,7 +1147,7 @@ function tap(px,py){
   if(state.picking){ const which=state.picking; setPicking(null); if(which==='me'){ setMeManual(x,y); return; } setPoint(which,{x,y,label:placeLabel(x,y)}); return; }
   // stop hit
   if(view.s>0.9){ for(let k=boxHits.length-1;k>=0;k--){ const b=boxHits[k]; if(px>=b.x0-2&&px<=b.x1+2&&py>=b.y0-2&&py<=b.y1+2){
-      if(b.more){ state.expanded=b.s; openStop(b.s); } else { openStop(b.s,false,b.ri,b.e.pats); } return; } } }
+      if(b.grp){ openStop(b.s,true); } else if(b.more){ state.expanded=b.s; openStop(b.s); } else { openStop(b.s,false,b.ri,b.e.pats); } return; } } }
   if(state.expanded!=null){ state.expanded=null; }
   if(view.s>=1.0){ let bi=-1,bd=13*13; for(const ph of placeHits){ const d=(ph.px-px)**2+(ph.py-py)**2; if(d<bd){bd=d;bi=ph.i;} } if(bi>=0){ const cand=nearStops(x,y,40/view.s); let stopNear=false; for(const [s] of cand){ const [sx,sy]=w2s(...markerPos(s)); if((sx-px)**2+(sy-py)**2<bd){ stopNear=true; break; } } if(!stopNear){ openPlace(bi); return; } } }
   const cand=nearStops(x,y,Math.max(14/view.s,0)+50); let best=-1,bd=(view.s>0.9?18:14)**2;
@@ -1411,9 +1459,9 @@ function liveDep(k){ const c=live.legs.get('d'+k); if(!c||!live.ok) return ''; c
 function liveDOM(){ const b=$('body'); if(!b) return; b.querySelectorAll('[data-live]').forEach(el=>{ el.innerHTML=live.ok?liveText(+el.dataset.live):''; });
   b.querySelectorAll('[data-dep]').forEach(el=>{ const h=liveDep(+el.dataset.dep); el.innerHTML=h||el.dataset.sched; el.classList.toggle('islive',!!h); });
   const p=$('lvp'); if(p) p.hidden=!(live.ok&&live.key); }
-function drawLive(){ if(!live.key||!live.ok) return; const now=performance.now();
+function drawLive(top){ if(!live.key||!live.ok) return; const now=performance.now();
   ctx.font='700 10px Inter,sans-serif'; ctx.textBaseline='middle';
-  const list=[...live.buses.values()].filter(b=>b.rel).sort((a,b)=>(a.rel.mine?1:0)-(b.rel.mine?1:0));
+  const list=[...live.buses.values()].filter(b=>b.rel&&!!b.rel.mine===!!top).sort((a,b)=>(a.rel.mine?1:0)-(b.rel.mine?1:0));
   const placed=[];
   for(const b of list.reverse()){ const [x,y]=busPos(b,now); const [px,py]=w2s(x,y); if(px<-30||px>W+30||py<-30||py>H+30) continue;
     const r=b.rel, w=Math.max(30,ctx.measureText(r.txt).width+22), h=18;
