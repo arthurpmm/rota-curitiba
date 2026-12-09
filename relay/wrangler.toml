@@ -1,0 +1,15 @@
+name = "rota-curitiba-live"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://arthurpmm.github.io,https://whyteck.github.io"
+SITE_ORIGIN = "https://arthurpmm.github.io"
+
+[[durable_objects.bindings]]
+name = "FEED"
+class_name = "LiveFeed"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LiveFeed"]

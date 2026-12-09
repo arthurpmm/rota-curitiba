@@ -13,3 +13,7 @@ Open `index.html` from GitHub Pages (https) and allow location when the browser 
 Every Monday morning a GitHub Action (`.github/workflows/update-timetables.yml`) downloads the newest URBS
 snapshot, rebuilds `data.json` with the scripts in `tools/`, and commits it only if timetables, stops or lines
 changed. You can also run it any time from the repository's **Actions** tab → *Update URBS timetables* → **Run workflow**.
+
+## Live buses
+
+Trip details can show where your bus is right now, whether it is late, and when it really arrives. The positions come from URBS's live GPS feed through a small relay in [`relay/`](relay/) (Cloudflare Worker, see its README to deploy).

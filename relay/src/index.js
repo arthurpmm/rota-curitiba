@@ -1,0 +1,191 @@
+// Rota Curitiba live relay
+// One Durable Object keeps a single socket.io (EIO 3) connection to the URBS live feed while
+// someone is using it, remembers the latest position of every bus, and answers
+// GET /live?l=621,703 with only the buses of those lines (a few KB instead of ~3.6 MB/min).
+// It disconnects from URBS after IDLE_MS without requests, so it costs nothing when unused.
+
+import { connect } from "cloudflare:sockets";
+
+const IDLE_MS = 10 * 60 * 1000;     // drop the URBS connection after 10 min without requests
+const STALE_MS = 6 * 60 * 1000;     // forget buses not heard from for 6 min
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    const cors = corsHeaders(req, env);
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    if (url.pathname === "/" ) return new Response("Rota Curitiba live relay. Use /live?l=621,703\n", { headers: cors });
+    if (url.pathname !== "/live" && url.pathname !== "/status") return new Response("Not found", { status: 404, headers: cors });
+    const stub = env.FEED.get(env.FEED.idFromName("urbs"));
+    const r = await stub.fetch(req);
+    const h = new Headers(r.headers); for (const [k, v] of Object.entries(cors)) h.set(k, v);
+    return new Response(r.body, { status: r.status, headers: h });
+  },
+};
+
+function corsHeaders(req, env) {
+  const origin = req.headers.get("Origin") || "";
+  const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
+  const ok = allowed.includes("*") || allowed.includes(origin) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+  return {
+    "Access-Control-Allow-Origin": ok ? origin || "*" : allowed[0] || "null",
+    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Cache-Control": "no-store",
+    "Vary": "Origin",
+  };
+}
+
+export class LiveFeed {
+  constructor(state, env) {
+    this.state = state; this.env = env;
+    this.buses = new Map();          // id -> [id, line, lat, lon, "HH:MM", status, dir, nextName, nextTime, tabela, receivedMs]
+    this.conn = null; this.connecting = null; this.connectedAt = 0; this.lastReq = 0;
+    this.lastMsg = 0; this.mode = ""; this.err = ""; this.ping = null; this.msgs = 0;
+  }
+
+  async fetch(req) {
+    const url = new URL(req.url);
+    this.lastReq = Date.now();
+    await this.state.storage.setAlarm(Date.now() + 60 * 1000);
+    this.ensure();
+    if (url.pathname === "/status") {
+      return json({ connected: !!this.conn, mode: this.mode, since: this.connectedAt, lastMsg: this.lastMsg, msgs: this.msgs, buses: this.buses.size, err: this.err });
+    }
+    const lines = new Set((url.searchParams.get("l") || "").split(",").map(s => s.trim()).filter(Boolean).slice(0, 12));
+    const now = Date.now(), out = [];
+    for (const [id, b] of this.buses) {
+      if (now - b[10] > STALE_MS) { this.buses.delete(id); continue; }
+      if (lines.has(b[1])) out.push(b.slice(0, 10));
+    }
+    // warm: true once a full city-wide round (~1 min) has been received since connecting
+    const warm = !!this.conn && now - this.connectedAt > 70 * 1000;
+    return json({ t: now, ok: !!this.conn, warm, b: out });
+  }
+
+  async alarm() {
+    if (Date.now() - this.lastReq > IDLE_MS) { this.close("idle"); return; }
+    await this.state.storage.setAlarm(Date.now() + 60 * 1000);
+    if (this.conn && Date.now() - this.lastMsg > 3 * 60 * 1000) this.close("silent");   // reconnect on next request
+    this.ensure();
+  }
+
+  ensure() {
+    if (this.conn || this.connecting) return;
+    this.connecting = this.open().then(c => { this.conn = c; this.connectedAt = Date.now(); this.lastMsg = Date.now(); this.err = ""; })
+      .catch(e => { this.err = String(e && e.message || e); })
+      .finally(() => { this.connecting = null; });
+  }
+
+  close(why) {
+    if (this.ping) clearInterval(this.ping); this.ping = null;
+    try { this.conn && this.conn.close(); } catch (e) {}
+    this.conn = null; if (why) this.err = why;
+  }
+
+  async open() {
+    const host = this.env.URBS_HOST || "transporteservico.urbs.curitiba.pr.gov.br";
+    const port = +(this.env.URBS_PORT || 3000);
+    const tls = (this.env.URBS_TLS || "on") === "on";
+    const origin = this.env.SITE_ORIGIN || "https://arthurpmm.github.io";
+    let c = null;
+    const handlers = { message: t => this.onText(t, x => c && c.send(x)), close: () => { if (this.conn === c) this.close("closed by server"); } };
+    if ((this.env.MODE || "auto") !== "tcp") {
+      try { c = await openFetchWS(host, port, tls, origin, handlers); this.mode = "websocket"; }
+      catch (e) { this.err = "websocket: " + (e && e.message || e); }
+    }
+    if (!c) { c = await openTcpWS(host, port, tls, origin, handlers); this.mode = "tcp"; }
+    return c;
+  }
+
+  onText(t, send) {
+    this.lastMsg = Date.now(); this.msgs++;
+    if (t[0] === "0") {                                  // engine.io open: start pinging
+      let iv = 25000; try { iv = JSON.parse(t.slice(1)).pingInterval || iv; } catch (e) {}
+      if (this.ping) clearInterval(this.ping);
+      this.ping = setInterval(() => { try { send("2"); } catch (e) {} }, iv);
+      return;
+    }
+    if (t === "40") { try { send('42["get linha","' + (this.env.SUBSCRIBE_LINE || "203") + '"]'); } catch (e) {} return; }
+    if (!t.startsWith("42[\"carro ")) return;
+    let ev; try { ev = JSON.parse(t.slice(2)); } catch (e) { return; }
+    const d = ev[1]; if (!d || !d.ID_VEICULO) return;
+    if (d.RECOLHE) { this.buses.delete(d.ID_VEICULO); return; }
+    const s = Array.isArray(d.SENTIDO) ? d.SENTIDO : [];
+    const st = /ATRAS/i.test(d.SITUACAO || "") ? "late" : /ADIANT/i.test(d.SITUACAO || "") ? "early" : /HOR/i.test(d.SITUACAO || "") ? "ok" : "";
+    this.buses.set(d.ID_VEICULO, [d.ID_VEICULO, String(d.COD_LINHA), Math.round(+d.LAT * 1e5) / 1e5, Math.round(+d.LON * 1e5) / 1e5, d.DTHR || "", st, d.SENT || "", s[1] || "", s[2] || "", d.TABELA || "", Date.now()]);
+  }
+}
+
+const json = o => new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json" } });
+const PATH = "/socket.io/?EIO=3&transport=websocket";
+const UA = "RotaCuritiba-relay (+https://github.com/arthurpmm/rota-curitiba)";
+
+// --- 1) the runtime's own WebSocket client
+async function openFetchWS(host, port, tls, origin, h) {
+  const r = await fetch((tls ? "https://" : "http://") + host + ":" + port + PATH, { headers: { Upgrade: "websocket", Origin: origin, "User-Agent": UA } });
+  const ws = r.webSocket; if (!ws) throw new Error("no upgrade (HTTP " + r.status + ")");
+  ws.accept();
+  const c = { send: t => ws.send(t), close: () => { try { ws.close(1000); } catch (e) {} } };
+  ws.addEventListener("message", e => h.message(typeof e.data === "string" ? e.data : new TextDecoder().decode(e.data)));
+  ws.addEventListener("close", () => h.close()); ws.addEventListener("error", () => h.close());
+  return c;
+}
+
+// --- 2) fallback: WebSocket spoken by hand over a TCP socket (works on any port)
+async function openTcpWS(host, port, tls, origin, h) {
+  const sock = connect({ hostname: host, port }, { secureTransport: tls ? "on" : "off" });
+  const w = sock.writable.getWriter(), rd = sock.readable.getReader();
+  const key = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
+  await w.write(new TextEncoder().encode(`GET ${PATH} HTTP/1.1\r\nHost: ${host}:${port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: ${key}\r\nSec-WebSocket-Version: 13\r\nOrigin: ${origin}\r\nUser-Agent: ${UA}\r\n\r\n`));
+  // read the HTTP response head
+  let buf = new Uint8Array(0);
+  const more = async () => { const { value, done } = await rd.read(); if (done) throw new Error("socket closed"); const n = new Uint8Array(buf.length + value.length); n.set(buf); n.set(value, buf.length); buf = n; };
+  let end = -1;
+  while ((end = indexOfCRLF2(buf)) < 0) { await more(); if (buf.length > 16384) throw new Error("bad handshake"); }
+  const head = new TextDecoder().decode(buf.subarray(0, end));
+  if (!/^HTTP\/1\.1 101/.test(head)) throw new Error("handshake: " + head.split("\r\n")[0]);
+  buf = buf.subarray(end + 4);
+  let closed = false;
+  const sendFrame = (op, payload) => {
+    const n = payload.length, hdr = n < 126 ? 2 : n < 65536 ? 4 : 10;
+    const f = new Uint8Array(hdr + 4 + n); f[0] = 0x80 | op;
+    if (n < 126) f[1] = 0x80 | n; else if (n < 65536) { f[1] = 0x80 | 126; f[2] = n >> 8; f[3] = n & 255; }
+    else { f[1] = 0x80 | 127; for (let i = 0; i < 8; i++) f[2 + i] = i < 4 ? 0 : (n >>> ((7 - i) * 8)) & 255; }
+    const m = crypto.getRandomValues(new Uint8Array(4)); f.set(m, hdr);
+    for (let i = 0; i < n; i++) f[hdr + 4 + i] = payload[i] ^ m[i & 3];
+    return w.write(f);
+  };
+  const c = {
+    send: t => { if (!closed) sendFrame(1, new TextEncoder().encode(t)).catch(() => {}); },
+    close: () => { if (closed) return; closed = true; sendFrame(8, new Uint8Array(0)).catch(() => {}).finally(() => { try { sock.close(); } catch (e) {} }); },
+  };
+  setTimeout(async () => {
+    const dec = new TextDecoder(); let parts = [], partOp = 0;
+    try {
+      for (;;) {
+        while (buf.length < 2) await more();
+        const b0 = buf[0], b1 = buf[1]; let len = b1 & 127, off = 2;
+        if (len === 126) { while (buf.length < 4) await more(); len = (buf[2] << 8) | buf[3]; off = 4; }
+        else if (len === 127) { while (buf.length < 10) await more(); len = 0; for (let i = 2; i < 10; i++) len = len * 256 + buf[i]; off = 10; }
+        const masked = b1 & 128; const mk = masked ? 4 : 0;
+        while (buf.length < off + mk + len) await more();
+        let p = buf.slice(off + mk, off + mk + len);
+        if (masked) { const m = buf.subarray(off, off + 4); for (let i = 0; i < p.length; i++) p[i] ^= m[i & 3]; }
+        buf = buf.subarray(off + mk + len);
+        const op = b0 & 15, fin = b0 & 128;
+        if (op === 8) break;
+        if (op === 9) { sendFrame(10, p).catch(() => {}); continue; }
+        if (op === 10) continue;
+        if (op === 1 || op === 2) { partOp = op; parts = [p]; } else if (op === 0) parts.push(p);
+        if (fin && parts.length) {
+          let all = parts[0]; if (parts.length > 1) { const tot = parts.reduce((a, x) => a + x.length, 0); all = new Uint8Array(tot); let o = 0; for (const x of parts) { all.set(x, o); o += x.length; } }
+          parts = []; if (partOp === 1) h.message(dec.decode(all));
+        }
+      }
+    } catch (e) {}
+    closed = true; try { sock.close(); } catch (e) {}
+    h.close();
+  }, 0);
+  return c;
+}
+function indexOfCRLF2(b) { for (let i = 0; i + 3 < b.length; i++) if (b[i] === 13 && b[i + 1] === 10 && b[i + 2] === 13 && b[i + 3] === 10) return i; return -1; }

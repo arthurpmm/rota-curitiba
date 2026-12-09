@@ -1,0 +1,30 @@
+# Rota Curitiba live relay
+
+A small Cloudflare Worker that gives Rota Curitiba live bus positions.
+
+URBS's live feed (the one ItiBus uses) sends **every bus in Curitiba to every client**, about
+3.6 MB per minute, which is far too much for a phone. This relay keeps **one** connection to the
+feed while someone is using the app, remembers the latest position of each bus, and answers
+
+    GET /live?l=621,703
+
+with only the buses of those lines (a few KB). After 10 minutes without requests it disconnects,
+so it uses nothing when nobody is looking. `GET /status` shows whether it is connected.
+
+## Deploy (free Cloudflare account)
+
+1. Cloudflare dashboard → **Workers & Pages** → **Create** → **Import a repository**.
+2. Connect GitHub and pick **rota-curitiba**.
+3. Set **Path / root directory** to `relay`, leave the build command empty and the deploy
+   command `npx wrangler deploy`, then **Deploy**.
+4. Copy the address it gets (like `https://rota-curitiba-live.<you>.workers.dev`).
+
+To try it before it is built into the site, open
+`https://arthurpmm.github.io/rota-curitiba/?live=https://rota-curitiba-live.<you>.workers.dev`
+(the phone remembers it; `?live=` with nothing after it forgets it).
+
+## Notes
+
+- The feed is undocumented and can change or disappear; the app then quietly goes back to the timetable.
+- Allowed sites are set in `wrangler.toml` (`ALLOWED_ORIGINS`).
+- It runs on the Workers free plan (one Durable Object).

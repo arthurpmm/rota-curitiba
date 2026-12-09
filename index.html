@@ -215,6 +215,13 @@ button{ -webkit-tap-highlight-color:transparent }
 #loading .bar{ width:160px; height:4px; border-radius:2px; background:var(--line); overflow:hidden } #loading .bar span{ display:block; width:40%; height:100%; border-radius:2px; background:var(--accent2); animation:load 1.1s ease-in-out infinite }
 @keyframes load{ from{ transform:translateX(-100%) } to{ transform:translateX(260%) } }
 @media (prefers-reduced-motion:reduce){ *{ animation:none !important; transition:none !important } }
+.lvrow{display:block;margin-top:3px}
+.lv{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--accent);font-size:12px}
+.lv i,.lvpill i{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none;animation:lvp 1.6s ease-out infinite}
+.lv.late{color:#d9822b}.lv.early{color:#2f7fd1}
+.lvpill{display:inline-flex;align-items:center;gap:5px;margin-left:auto;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);padding:2px 8px;border-radius:20px;background:color-mix(in srgb,var(--accent) 13%,transparent)}
+.lvpill[hidden]{display:none}
+@keyframes lvp{0%{box-shadow:0 0 0 0 color-mix(in srgb,currentColor 55%,transparent)}100%{box-shadow:0 0 0 7px transparent}}
 </style>
 </head>
 <body>
@@ -251,7 +258,7 @@ button{ -webkit-tap-highlight-color:transparent }
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-07.u";
+const APP_VERSION="2026-12-08.1";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -702,6 +709,7 @@ function drawItin(){ const hasItin=state.sel>=0;
 }
 function render(){
   syncCanvas();
+  if(D&&performance.now()-live.chk>500){ live.chk=performance.now(); liveSync(); }
   ctx.setTransform(DPR,0,0,DPR,0,0); ctx.fillStyle=BMSTYLE.bg; ctx.fillRect(0,0,W,H);
   if(!D) return;
   drawBasemap();
@@ -784,6 +792,7 @@ function render(){
   if(view.s>0.045 && view.s<=0.9 && searchIdx){ ctx.font='600 11px Inter,sans-serif'; for(const g of searchIdx){ if(!g.term)continue; const [px,py]=w2s(g.x,g.y); if(px<-50||px>W+50||py<-20||py>H+20)continue; ctx.fillStyle=MS.stopFill; ctx.strokeStyle=MS.ink; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(px,py,4.5,0,7); ctx.fill(); ctx.stroke(); if(view.s>0.08){ ctx.lineWidth=3; ctx.strokeStyle=MS.halo; ctx.strokeText(g.name.replace(/^Terminal\s*/i,'T. '),px+7,py+4); ctx.fillStyle=MS.ink; ctx.fillText(g.name.replace(/^Terminal\s*/i,'T. '),px+7,py+4);} } }
   // selected stop
   if(state.stopSel&&view.s<=0.9){ for(const s of state.stopSel.stops){ const [px,py]=w2s(...markerPos(s)); ctx.strokeStyle='#0b7a4b'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(px,py,9,0,7); ctx.stroke(); } }
+  drawLive();
   drawMe();
   // markers
   for(const [pt,c] of [[state.from,'#0b7a4b'],[state.to,'#c0392b']]){ if(!pt)continue; const [px,py]=w2s(pt.x,pt.y);
@@ -1087,8 +1096,8 @@ function renderResults(){ saveSoon();
   if(!state.itins.length){ b.innerHTML=state.arriveBy!=null?`<div class="msg">No trip found that arrives by ${fmt(state.arriveBy)} on this day. Try a later arrival time.</div>`:`<div class="msg">No bus connection found from ${fmt(state.t0)} on this day. Try a later time, or a start or destination closer to a bus stop (within ${MAX_ACCESS} m).</div>`; draw(); return; }
   if(state.view==='detail'){ const it=state.itins[state.sel];
     b.innerHTML=`<div class="dtop"><button class="btn ghost mini" id="back">← All options</button></div>
-      <div class="opt sel nohover"><div class="top"><span class="tt">${fmt(it.start)} → ${fmt(it.end)}</span>${it.tag?`<span class="otag">${it.tag}</span>`:''}</div><div class="dur" style="margin-top:2px">${itinMeta(it)}</div><div class="chips">${itinChips(it)}</div>${legsHTML(it)}</div>
-      <div class="foot">Times are URBS scheduled times. Times between URBS timing points are estimated from distance, and buses can run early or late in traffic.</div>`;
+      <div class="opt sel nohover"><div class="top"><span class="tt">${fmt(it.start)} → ${fmt(it.end)}</span>${it.tag?`<span class="otag">${it.tag}</span>`:''}<span class="lvpill" id="lvp" ${live.ok&&live.key?'':'hidden'}><i></i>Live</span></div><div class="dur" style="margin-top:2px">${itinMeta(it)}</div><div class="chips">${itinChips(it)}</div>${legsHTML(it)}</div>
+      <div class="foot">Times are URBS scheduled times${LIVE_URL?'; <b>Live</b> lines use the buses’ GPS positions, updated every 15 s':''}. Times between URBS timing points are estimated from distance, and buses can run early or late in traffic.</div>`;
     if(state.anim==='in'){ b.firstElementChild&&[...b.children].forEach(c=>c.classList.add('slideIn')); state.anim=null; }
     $('back').onclick=()=>{ state.view='list'; state.anim='back'; renderResults(); };
     b.querySelectorAll('.stopsBtn').forEach(btn=>btn.onclick=()=>{ const k=+btn.dataset.k; if(!state.openLegs) state.openLegs=new Set(); state.openLegs.has(k)?state.openLegs.delete(k):state.openLegs.add(k); const st=b.scrollTop; renderResults(); b.scrollTop=st; });
@@ -1135,7 +1144,7 @@ function legsHTML(it){
       const others=nextTrips(P,l.day,l.fromPos,l.dep+60,3).map(fmt).join(', ');
       const open=state.openLegs&&state.openLegs.has(i);
       h+=`<div class="leg"><div class="t">${fmt(l.dep)}</div><div class="bar" style="--c:${r[2]}"></div><div class="d"><b>${esc(SNAME[P.stops[l.fromPos]])}</b><small>${lineChip(P.route)} ${esc(r[1])} → ${esc(PL.head)}</small>${l.wait>60?`<small>Wait ${Math.round(l.wait/60)} min${others?' · next buses '+others:''}</small>`:(others?`<small>Next buses ${others}</small>`:'')}
-        <button class="stopsBtn" data-k="${i}">${open?'▾':'▸'} ${n} stop${n>1?'s':''} · ${dur} min</button></div></div>`;
+        <small class="lvrow" data-live="${i}">${live.ok?liveText(i):''}</small><button class="stopsBtn" data-k="${i}">${open?'▾':'▸'} ${n} stop${n>1?'s':''} · ${dur} min</button></div></div>`;
       if(open) for(const m of mids) h+=`<div class="leg mid"><div class="t">${fmt(m.t)}</div><div class="bar" style="--c:${r[2]}"></div><div class="d">${esc(SNAME[m.s])}</div></div>`;
       h+=`<div class="leg"><div class="t">${fmt(last.arr)}</div><div class="bar end" style="--c:${r[2]}"></div><div class="d"><b>Get off at ${esc(SNAME[PL.stops[last.toPos]])}</b></div></div>`;
     }
@@ -1144,6 +1153,85 @@ function legsHTML(it){
   return h;
 }
 function nextTrips(P,day,pos,t,n){ const T=P.T[day]; const out=[]; for(let i=0;i<T.st.length;i++){ const tt=T.tm[i*T.L+pos]; if(tt>=t) out.push(tt);} out.sort((a,b)=>a-b); return out.slice(0,n); }
+
+/* ================= live buses (URBS GPS, through the Rota Curitiba relay) ================= */
+const LIVE_DEFAULT='';
+let LIVE_URL=LIVE_DEFAULT; try{ const q=new URLSearchParams(location.search).get('live'); if(q!=null){ if(q) localStorage.setItem('rc-live',q); else localStorage.removeItem('rc-live'); } LIVE_URL=(localStorage.getItem('rc-live')||LIVE_DEFAULT).replace(/\/+$/,''); }catch(e){}
+const live={buses:new Map(),timer:null,busy:false,ok:false,warm:false,fails:0,key:'',legs:new Map(),hist:new Map(),chk:0};
+function liveItin(){ if(!LIVE_URL||document.hidden||state.sel<0||state.stopSel||!D) return null; const it=state.itins[state.sel]; if(!it||!it.legs.some(l=>l.type==='ride')) return null;
+  const n=nowSP(); if(state.qdate&&state.qdate!==n.date) return null; if(it.end<n.sec-300||it.start>n.sec+90*60) return null; return it; }
+function liveSync(){ const it=liveItin(); const key=it?[...new Set(it.legs.filter(l=>l.type==='ride').map(l=>D.routes[D.pats[l.p].route][0]))].join(','):'';
+  if(key!==live.key){ live.key=key; live.buses.clear(); live.legs.clear(); live.hist.clear(); live.ok=false; live.fails=0; clearTimeout(live.timer); live.timer=null; liveDOM(); if(key) liveTick(); else draw(); }
+  else if(key){ if(live.it!==it){ liveMatch(); liveDOM(); } if(!live.timer&&!live.busy) liveTick(); } }
+async function liveTick(){ live.timer=null; const key=live.key; if(!key) return; live.busy=true;
+  try{ const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),8000);
+    const r=await fetch(LIVE_URL+'/live?l='+encodeURIComponent(key),{signal:ctl.signal,cache:'no-store'}); clearTimeout(to); if(!r.ok) throw new Error(r.status); const j=await r.json();
+    if(key!==live.key) return;
+    live.ok=!!j.ok; live.warm=!!j.warm; live.fails=0;
+    const seen=new Set(), now=performance.now();
+    for(const [id,line,la,lo,dthr,st,sent,dest,dtime] of j.b||[]){ seen.add(id); const x=(lo-LON0)*KX, y=(la-LAT0)*KY; let b=live.buses.get(id);
+      if(!b){ b={id,x,y,fx:x,fy:y,t0:0,ang:null}; live.buses.set(id,b); }
+      else if(Math.hypot(b.x-x,b.y-y)>3){ const c=busPos(b,now); b.fx=c[0]; b.fy=c[1]; if(Math.hypot(x-b.x,y-b.y)>15) b.ang=Math.atan2(y-b.y,x-b.x); b.x=x; b.y=y; b.t0=now; }
+      Object.assign(b,{line,dthr,st,sent,dest,dtime}); }
+    for(const id of [...live.buses.keys()]) if(!seen.has(id)) live.buses.delete(id);
+    liveMatch(); liveDOM(); draw();
+  }catch(e){ if(key===live.key){ live.fails++; if(live.fails>=3&&live.ok){ live.ok=false; live.legs.clear(); liveDOM(); draw(); } } }
+  finally{ live.busy=false; if(live.key===key&&liveItin()) live.timer=setTimeout(liveTick, live.ok&&!live.warm?8000:15000); } }
+function busPos(b,now){ const k=b.t0?Math.min(1,(now-b.t0)/2500):1; if(k<1) draw(); const e=k<1?ease(k):1; return [b.fx+(b.x-b.fx)*e, b.fy+(b.y-b.fy)*e]; }
+function gpsAge(dthr,n){ const m=/^(\d\d):(\d\d)/.exec(dthr||''); if(!m) return 0; return ((n-(+m[1]*3600+ +m[2]*60))%86400+86400)%86400; }
+// where a point lies along a pattern's stops (fractional stop position), searching positions a..b
+function projStops(P,x,y,a,b){ let best=null; for(let i=a;i<b;i++){ const s0=P.stops[i], s1=P.stops[i+1]; const ax=SX[s0],ay=SY[s0],dx=SX[s1]-ax,dy=SY[s1]-ay, L2=dx*dx+dy*dy;
+    const t=L2?Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/L2)):0; const d=Math.hypot(ax+dx*t-x,ay+dy*t-y); if(!best||d<best.d) best={f:i+t,d}; } return best; }
+function tAt(P,day,j,f){ const i=Math.floor(f), k=Math.min(i+1,P.stops.length-1); const a=tripTime(P,day,j,i), b=tripTime(P,day,j,k); return a+(b-a)*(f-i); }
+// does the bus's next timing point ("PRACA RUI BARBOSA") lie ahead on this pattern?
+const DIRSTOP=new Set(['terminal','rua','av','avenida','praca','estacao','tubo','de','da','do','das','dos','e','r']);
+function dirHint(P,b,f){ const w=(norm(b.dest||'').match(/[a-z0-9]+/g)||[]).filter(x=>x.length>1&&!DIRSTOP.has(x)); if(!w.length) return null;
+  let ahead=' '+norm(P.head||'')+' '; for(let i=Math.floor(f);i<P.stops.length;i++) ahead+=norm(SNAME[P.stops[i]])+' ';
+  return w.filter(x=>ahead.includes(' '+x+' ')||ahead.includes(' '+x+',')).length/w.length>=0.6; }
+function liveMatch(){ live.legs.clear(); const it=liveItin(); live.it=it; for(const b of live.buses.values()) b.rel=null; if(!it) return; const n=nowSP().sec;
+  it.legs.forEach((l,li)=>{ if(l.type!=='ride'||l.cont) return; const P=D.pats[l.p], code=D.routes[P.route][0], T=P.T[l.day]; let best=null;
+    const others=D.pats.map((Q,qi)=>qi).filter(qi=>qi!==l.p&&D.pats[qi].route===P.route&&D.pats[qi].head!==P.head);
+    for(const b of live.buses.values()){ if(b.line!==code||gpsAge(b.dthr,n)>330) continue;
+      // anywhere on this ride's pattern → draw it highlighted on the map
+      const whole=projStops(P,b.x,b.y,0,P.stops.length-1); if(!whole||whole.d>130) continue;
+      // direction: going backwards along the pattern, or clearly heading to the other direction's stops → not this one
+      const hk=b.id+'|'+l.p, h=live.hist.get(hk); if(!h||h.x!==b.x||h.y!==b.y) live.hist.set(hk,{f:whole.f,x:b.x,y:b.y,pf:h?h.f:null});
+      const pf=live.hist.get(hk).pf; if(pf!=null&&whole.f<pf-0.3) continue;
+      const hint=dirHint(P,b,whole.f);
+      if(hint===false&&pf==null&&others.some(qi=>{ const Q=D.pats[qi], pr=projStops(Q,b.x,b.y,0,Q.stops.length-1); return pr&&pr.d<130&&dirHint(Q,b,pr.f); })) continue;
+      if(!b.rel) b.rel={col:routeColor(P.route),txt:code,mine:false};
+      if(whole.f>l.fromPos+0.05) continue;                      // already past the boarding stop
+      const pr=l.fromPos>0?projStops(P,b.x,b.y,0,l.fromPos):{f:0,d:whole.d}; if(!pr||pr.d>130) continue;
+      // which scheduled trip is this bus running? the one due here closest to now (URBS status breaks ties)
+      let bj=-1,bc=1e9,bd=0; for(let j=0;j<T.st.length;j++){ const d=n-tAt(P,l.day,j,pr.f); if(Math.abs(d)>25*60) continue; const c=Math.abs(d)+(b.st==='late'&&d<0?400:0)+(b.st==='early'&&d>0?400:0)+(b.st==='ok'&&Math.abs(d)>240?300:0); if(c<bc){bc=c;bj=j;bd=d;} }
+      if(bj<0) continue;
+      const eta=Math.max(n,tripTime(P,l.day,bj,l.fromPos)+bd), mine=bj===l.trip;
+      const c={b,eta,delay:bd,mine,trip:bj};
+      if(!best||(mine&&!best.mine)||(mine===best.mine&&eta<best.eta)) best=c; }
+    if(best){ live.legs.set(li,best); if(best.mine&&best.b.rel) best.b.rel.mine=true; } });
+}
+function liveText(li){ const c=live.legs.get(li); if(!c) return ''; const n=nowSP().sec, l=state.itins[state.sel].legs[li];
+  const mins=Math.max(0,Math.round((c.eta-n)/60)), when=mins<=0?'arriving now':`in ${mins} min (${fmt(c.eta)})`;
+  const dm=Math.round(c.delay/60), st=Math.abs(dm)<=1?'on time':dm>0?`${dm} min late`:`${-dm} min early`, cls=Math.abs(dm)<=1?'':dm>0?' late':' early';
+  if(c.mine) return `<span class="lv${cls}"><i></i>Live · your bus ${when} · ${st}</span>`;
+  if(c.eta<l.dep-60) return `<span class="lv${cls}"><i></i>Live · an earlier bus ${when}</span>`;
+  return `<span class="lv${cls}"><i></i>Live · next tracked bus ${when} · ${st}</span>`; }
+function liveDOM(){ const b=$('body'); if(!b) return; b.querySelectorAll('[data-live]').forEach(el=>{ el.innerHTML=live.ok?liveText(+el.dataset.live):''; });
+  const p=$('lvp'); if(p) p.hidden=!(live.ok&&live.key); }
+function drawLive(){ if(!live.key||!live.ok) return; const now=performance.now();
+  ctx.font='700 10px Inter,sans-serif'; ctx.textBaseline='middle';
+  const list=[...live.buses.values()].filter(b=>b.rel).sort((a,b)=>(a.rel.mine?1:0)-(b.rel.mine?1:0));
+  for(const b of list){ const [x,y]=busPos(b,now); const [px,py]=w2s(x,y); if(px<-30||px>W+30||py<-30||py>H+30) continue;
+    const r=b.rel, w=Math.max(30,ctx.measureText(r.txt).width+22), h=18;
+    if(r.mine){ const ph=(now%1600)/1600; draw(); ctx.globalAlpha=0.45*(1-ph); ctx.fillStyle=r.col; ctx.beginPath(); ctx.arc(px,py,12+ph*16,0,7); ctx.fill(); ctx.globalAlpha=1; }
+    // heading notch
+    if(b.ang!=null){ const a=-b.ang, cx=px+Math.cos(a)*(w/2+3), cy=py+Math.sin(a)*(h/2+3); ctx.fillStyle=MS.ink; ctx.beginPath(); ctx.moveTo(cx+Math.cos(a)*5,cy+Math.sin(a)*5); ctx.lineTo(cx+Math.cos(a+2.3)*5,cy+Math.sin(a+2.3)*5); ctx.lineTo(cx+Math.cos(a-2.3)*5,cy+Math.sin(a-2.3)*5); ctx.closePath(); ctx.fill(); }
+    ctx.shadowColor='rgba(0,0,0,.35)'; ctx.shadowBlur=6; ctx.fillStyle=r.col; rr_(px-w/2,py-h/2,w,h,6); ctx.fill(); ctx.shadowBlur=0;
+    ctx.strokeStyle=r.mine?MS.ink:'#fff'; ctx.lineWidth=2; ctx.stroke();
+    // little bus glyph + line number
+    const gx=px-w/2+5, gy=py-4; ctx.fillStyle='#fff'; rr_(gx,gy,8,8,2); ctx.fill(); ctx.fillStyle=r.col; ctx.fillRect(gx+1.5,gy+1.5,5,2.5);
+    ctx.fillStyle='#fff'; ctx.fillText(r.txt,gx+11,py+0.5); }
+  ctx.textBaseline='alphabetic'; }
 
 /* ------- stop board ------- */
 function openStop(s,all,only,pats){
