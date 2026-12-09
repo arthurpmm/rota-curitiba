@@ -94,7 +94,24 @@ def main():
     run(os.path.join(TOOLS, "netpaths.py"), os.path.join(tmp, "roads.json"), out)      # street paths + shared chains
     new = json.load(open(out, encoding="utf-8"))
 
-    if content(new) == content(current):
+    # typical travel times between stops, from the GPS logs of the last days (tools/hist.py); a failure keeps the old file
+    histf = os.path.join(ROOT, "hist.json"); hist_new = False
+    try:
+        logs = []; day = datetime.datetime.strptime(pref, "%Y_%m_%d").date()
+        for back in range(0, 24):
+            if len(logs) >= 15: break
+            dd = (day - datetime.timedelta(days=back)).strftime("%Y_%m_%d"); p = os.path.join(raw, f"{dd}_veiculos.json.xz")
+            try: fetch(BASE + f"{dd}_veiculos.json.xz", p); logs.append(p)
+            except Exception: pass
+        if len(logs) >= 5:
+            hout = os.path.join(tmp, "hist.json"); run(os.path.join(TOOLS, "hist.py"), out, hout, *logs)
+            old_h = open(histf, encoding="utf-8").read() if os.path.exists(histf) else ""
+            if open(hout, encoding="utf-8").read() != old_h: shutil.copy(hout, histf); hist_new = True
+        for p in logs: os.remove(p)
+    except Exception as e:
+        print("travel times not rebuilt:", e)
+
+    if content(new) == content(current) and not hist_new:
         print("Timetables unchanged since", cur_gen); print("CHANGED=0"); return
 
     shutil.copy(out, os.path.join(ROOT, "data.json"))

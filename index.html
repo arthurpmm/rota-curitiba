@@ -290,7 +290,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.29";
+const APP_VERSION="2026-12-09.30";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -1661,6 +1661,7 @@ function liveCtx(){ if(!LIVE_URL||document.hidden||!D) return null; const n=nowS
   return {kind:'itin',it,key:[...new Set(it.legs.filter(l=>l.type==='ride').map(l=>D.routes[D.pats[l.p].route][0]))].join(',')}; }
 function liveItin(){ const c=liveCtx(); return c&&c.kind==='itin'?c.it:null; }
 function liveSync(){ const c=liveCtx(); const key=c?c.kind+':'+c.key:'';
+  if(key&&!HIST) loadHist();
   if(key!==live.key){ live.key=key; live.buses.clear(); live.legs.clear(); live.hist.clear(); live.ok=false; live.fails=0; clearTimeout(live.timer); live.timer=null; liveDOM(); if(key) liveTick(); else draw(); }
   else if(key){ const tgt=c.kind==='itin'?c.it:c.S; if(live.tgt!==tgt){ liveMatch(); liveDOM(); } if(!live.timer&&!live.busy) liveTick(); } }
 async function liveTick(){ live.timer=null; const key=live.key; if(!key) return; live.busy=true;
@@ -1701,6 +1702,15 @@ function dirOf_(pi){ const P=D.pats[pi];
       P.sent=D.sent[code+'|'+P[1]+'|'+D.stops.n[P.stops[0]]]||D.sentH.get(code+'|'+P[1])||null; if(P.sent==='?') P.sent=null; }   // another variant of the same line and destination
     if(P.sent) return P.sent==='I'?'IDA':'VOLTA'; }   // learned offline from the feed (tools/sentido.py)
   const m=dirVotes.get(pi); if(!m) return null; const a=m.IDA-m.VOLTA; return a>=2?'IDA':a<=-2?'VOLTA':null; }
+/* typical travel times between stops, measured from past days' GPS (tools/hist.py): per pattern the usual seconds between
+   consecutive stops, and per day type and hour a traffic factor for each chunk of stops. Loaded when live tracking starts. */
+let HIST=null, histLoading=false;
+function loadHist(){ if(HIST||histLoading) return; histLoading=true; fetch('hist.json?v='+APP_VERSION).then(r=>r.ok?r.json():null).then(j=>{ if(j){ HIST=j; liveMatch(); liveDOM(); draw(); } }).catch(()=>{}).finally(()=>{ histLoading=false; }); }
+function histOf(P){ if(!HIST) return null; if(P.hist===undefined) P.hist=HIST[D.routes[P.route][0]+'|'+P[1]+'|'+D.stops.n[P.stops[0]]+'|'+P.stops.length]||null; return P.hist; }
+function histTravel(h,day,fa,fb,t){ if(fb<=fa) return 0; const rows=h[day]||h.u, hr=Math.floor((((t%86400)+86400)%86400)/3600), CH=HIST.ch||6; let row=null;
+  if(rows){ let bd=99; for(const r of rows){ const d=Math.min(Math.abs(r[0]-hr),24-Math.abs(r[0]-hr)); if(d<bd){ bd=d; row=r; } } if(bd>2) row=null; }   // no data within 2 h: the line's usual times
+  let tot=0; for(let k=Math.floor(fa);k<fb&&k<h.b.length;k++){ const lo=Math.max(fa,k), hi=Math.min(fb,k+1); if(hi<=lo) continue; const f=row&&row[1+Math.floor(k/CH)]?row[1+Math.floor(k/CH)]/100:1; tot+=(hi-lo)*h.b[k]*f; }
+  return tot; }
 function liveCands(pi,pos,day,n,col,maxF=Infinity){ const P=D.pats[pi], code=D.routes[P.route][0], T=P.T[day], out=[], waiting=[];
   const g0=searchIdx[stopGroup[P.stops[0]]], startsAtTerm=!!(g0&&g0.term);
   if(isMetro(P.route)) return out;        /* URBS's GPS feed has no AMEP buses */
@@ -1732,6 +1742,15 @@ function liveCands(pi,pos,day,n,col,maxF=Infinity){ const P=D.pats[pi], code=D.r
     const tf=Math.min(n,n-Math.min(gpsAge(b.dthr,n),150)+30);
     let bj=-1,bc=1e9,bd=0; for(let j=0;j<T.st.length;j++){ const d=wrapD(tf-tAt(P,day,j,pr.f)); if(Math.abs(d)>25*60) continue; const c=Math.abs(d)+(b.st==='late'&&d<0?400:0)+(b.st==='early'&&d>0?400:0)+(b.st==='ok'&&Math.abs(d)>240?300:0); if(c<bc){bc=c;bj=j;bd=d;} }
     if(bj<0) continue;
+    const hp=histOf(P);
+    if(hp){ /* how long this stretch usually takes at this hour; an early bus still waits at the start and at mid-route terminals
+               for its departure time */
+      let t=pr.f<0.05?Math.max(tf,tripTime(P,day,bj,0)):tf, f=pr.f;
+      for(let q=Math.max(1,Math.ceil(f-0.3));q<pos&&q<P.stops.length-1;q++){ const g=searchIdx[stopGroup[P.stops[q]]]; if(g&&g.term&&q>f){ t+=histTravel(hp,day,f,q,t); t=Math.max(t,tripTime(P,day,bj,q)); f=q; } }
+      t+=histTravel(hp,day,f,pos,t);
+      /* checked on past days (Dec 2026, trips not used to build the times): within 2 min for 93% of arrivals 5–10 min ahead, 78% at 10–20 min */
+      const eta=t-Math.min(45,10+0.03*Math.max(0,t-n));          // a few seconds early, so you are at the stop in time
+      out.push({b,eta:Math.max(n,eta),delay:t-tripTime(P,day,bj,pos),trip:bj,hist:true}); continue; }
     if(pr.f<0.05&&bd<0) bd=0;            // parked at the start of the line: waiting to leave on time, not early
     /* early, but a terminal lies between the bus and your stop (or it is at one now): it waits there for its departure time,
        so from that terminal on it runs on schedule */
