@@ -286,7 +286,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.12";
+const APP_VERSION="2026-12-09.13";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -325,7 +325,7 @@ const PT={
  'Location isn’t available here. Tap the map where you are.':'Localização indisponível aqui. Toque no mapa onde você está.','Tap ◎ again to move your location':'Toque em ◎ de novo para mudar sua localização','Finding your location…':'Buscando sua localização…','Location saved on this device':'Localização salva neste aparelho','Updating to the latest version…':'Atualizando para a versão mais recente…','Could not load the bus data ({e}).':'Não foi possível carregar os dados dos ônibus ({e}).',
  'Fare: {x}':'Tarifa: {x}','{n} fares: {x}':'{n} tarifas: {x}','{a} with the URBS card (half fare on Sundays and holidays), {b} otherwise':'{a} com o cartão URBS (meia tarifa aos domingos e feriados), {b} sem ele',
  ' · transfers inside terminals and tube stations are free':' · baldeações dentro de terminais e estações-tubo são gratuitas',
- 'Free':'Grátis','free':'grátis','{b} in cash, {a} with the Metrocard':'{b} em dinheiro, {a} com o Metrocard','{b} in cash, {a} with the cards (Metrocard; URBS card half fare on Sundays)':'{b} em dinheiro, {a} com os cartões (Metrocard; cartão URBS com meia tarifa aos domingos)',
+ 'Board here':'Embarque aqui','Get off here':'Desça aqui','Show where to board':'Ver onde embarcar', 'Free':'Grátis','free':'grátis','{b} in cash, {a} with the Metrocard':'{b} em dinheiro, {a} com o Metrocard','{b} in cash, {a} with the cards (Metrocard; URBS card half fare on Sundays)':'{b} em dinheiro, {a} com os cartões (Metrocard; cartão URBS com meia tarifa aos domingos)',
  ' · {l} is not part of the integrated network, so changing to or from it costs a new fare':' · a {l} não faz parte da rede integrada: trocar de ou para ela paga nova tarifa',
  'Metropolitan line (AMEP)':'Linha metropolitana (AMEP)','No live tracking for metropolitan lines yet: times are AMEP’s timetable.':'Ainda sem rastreamento ao vivo para linhas metropolitanas: horários da tabela da AMEP.',
  ' · the transfer is outside a terminal, so it costs a new fare unless it is an URBS temporal-integration point (URBS card only)':' · a baldeação é fora de terminal: paga nova tarifa, a menos que seja um ponto de integração temporal da URBS (só com cartão URBS)',
@@ -1168,9 +1168,10 @@ function render(){
         show.forEach((e,k)=>{ const r=D.routes[e.ri]; ctx.fillStyle=r[2]; rr_(x,y,ws[k],bh,4); ctx.fill(); const on=sel&&state.stopSel&&state.stopSel.pats&&e.pats.some(p=>state.stopSel.pats.has(p)); ctx.strokeStyle=on?MS.ink:MS.halo; ctx.lineWidth=on?2:1.5; ctx.stroke(); ctx.fillStyle=r[4]||'#fff'; ctx.fillText(r[0],x+4,y+bh/2+0.5); arrow_(x+ws[k]-7,y+bh/2,e.ang,r[4]||'#fff'); boxHits.push({x0:x,y0:y,x1:x+ws[k],y1:y+bh,s:i,ri:e.ri,e}); x+=ws[k]+2; });
         if(more){ const w=ws[ws.length-1]; ctx.fillStyle=MS.stopFill; rr_(x,y,w,bh,4); ctx.fill(); ctx.strokeStyle=MS.stopLine; ctx.lineWidth=1; ctx.stroke(); ctx.fillStyle=MS.ink; ctx.fillText('+'+more,x+4,y+bh/2+0.5); boxHits.push({x0:x-3,y0:y-3,x1:x+w+3,y1:y+bh+3,s:i,more:true}); } };
       const hlStops=selStops();
-      const termStop=new Set(), cards=[];
+      const termStop=new Set(), cards=[], tripG=tripTermGroups();
       for(const g of searchIdx){ if(!(g.term&&g.stops.length>=2)&&!g.tube) continue; const tube=!g.term; const [px,py]=w2s(g.x,g.y); if(px<-150||px>W+150||py<-120||py>H+120) continue;
         for(const st of g.stops) termStop.add(st);
+        if(tripG&&tripG.has(g)) continue;              // a terminal of your trip: its platform callout says exactly where, not the list of every line
         if(hlStops&&!g.stops.some(st=>hlStops.has(st))) continue;
         const onlyR=state.stopSel&&state.stopSel.routes; const ents=[], seen=new Set(); for(const st of g.stops) for(const e of stopEntries(st)){ if(seen.has(e.ri)||(onlyR&&!onlyR.has(e.ri))) continue; seen.add(e.ri); ents.push({...e,s:st}); }
         ents.sort((a,b)=>catRank(a.ri)-catRank(b.ri)||D.routes[a.ri][0].localeCompare(D.routes[b.ri][0]));
@@ -1229,6 +1230,7 @@ function render(){
   if(view.s>0.045 && view.s<=0.9 && searchIdx){ ctx.font='600 11px Inter,sans-serif'; const hlT=selStops(); for(const g of searchIdx){ if(!g.term)continue; if(hlT&&!g.stops.some(s=>hlT.has(s)))continue; const [px,py]=w2s(g.x,g.y); if(px<-50||px>W+50||py<-20||py>H+20)continue; ctx.fillStyle=MS.stopFill; ctx.strokeStyle=MS.ink; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(px,py,4.5,0,7); ctx.fill(); ctx.stroke(); if(view.s>0.08){ ctx.lineWidth=3; ctx.strokeStyle=MS.halo; ctx.strokeText(g.name.replace(/^Terminal\s*/i,'T. '),px+7,py+4); ctx.fillStyle=MS.ink; ctx.fillText(g.name.replace(/^Terminal\s*/i,'T. '),px+7,py+4);} } }
   // selected stop
   if(state.stopSel&&view.s<=0.9){ for(const s of state.stopSel.stops){ const [px,py]=w2s(...markerPos(s)); ctx.strokeStyle='#0b7a4b'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(px,py,9,0,7); ctx.stroke(); } }
+  drawPlatforms();
   drawLive(true);
   drawMe();
   // markers
@@ -1558,7 +1560,8 @@ function renderResults(){ saveSoon();
     if(state.anim==='in'){ b.firstElementChild&&[...b.children].forEach(c=>c.classList.add('slideIn')); state.anim=null; }
     $('back').onclick=()=>{ state.view='list'; state.anim='back'; renderResults(); };
     if($('alertBtn')) $('alertBtn').onclick=()=>setAlert(it); alertBoxFill();
-    b.querySelectorAll('.stopsBtn').forEach(btn=>btn.onclick=()=>{ const k=+btn.dataset.k; if(!state.openLegs) state.openLegs=new Set(); state.openLegs.has(k)?state.openLegs.delete(k):state.openLegs.add(k); const st=b.scrollTop; renderResults(); b.scrollTop=st; });
+    b.querySelectorAll('.platBtn').forEach(btn=>btn.onclick=e=>{ e.stopImmediatePropagation(); showPlatform(+btn.dataset.s); });
+    b.querySelectorAll('.stopsBtn:not(.platBtn)').forEach(btn=>btn.onclick=()=>{ const k=+btn.dataset.k; if(!state.openLegs) state.openLegs=new Set(); state.openLegs.has(k)?state.openLegs.delete(k):state.openLegs.add(k); const st=b.scrollTop; renderResults(); b.scrollTop=st; });
     draw(); return; }
   const prefBar=`<div class="prefs">${PREFS.map(([k,l])=>`<button class="pchip ${k===PREF?'on':''}" data-p="${k}">${l}</button>`).join('')}<button class="pchip acc ${ACC?'on':''}" id="accChip" title="${tr('Wheelchair or reduced mobility: slower walking, more time to transfer, shorter walks')}">♿ ${tr('Accessible')}</button></div>`;
   b.innerHTML=prefBar+`<div class="lhint">${tr(state.itins.length>1?'{n} options · tap one for details':'{n} option · tap one for details',{n:state.itins.length}).replace(' · ',(state.arriveBy!=null?tr(' arriving by {t}',{t:fmt(state.arriveBy)}):'')+' · ')}</div>`+state.itins.map((it,i)=>{
@@ -1603,7 +1606,7 @@ function legsHTML(it){
       const others=nextTrips(P,l.day,l.fromPos,tripTime(P,l.day,l.trip,l.fromPos)+60,3).map(fmt).join(', ');   // in the trip's own clock (after midnight = 24:xx)
       const open=state.openLegs&&state.openLegs.has(i);
       h+=`<div class="leg"><div class="t">${fmt(l.dep)}</div><div class="bar" style="--c:${r[2]}"></div><div class="d"><b>${esc(SNAME[P.stops[l.fromPos]])}</b><small>${lineChip(P.route)} ${esc(r[1])} → ${esc(PL.head)}</small>${isMetro(P.route)?`<small>${tr('Metropolitan line (AMEP)')}</small>`:''}${ACC&&r[5]?`<small>♿ ${tr(r[5]==='R'?'Electric ramp on this line':r[5]==='E'?'Wheelchair lift on this line':'Lift or electric ramp on this line')}</small>`:''}${l.wait>60?`<small>${tr('Wait {n} min',{n:Math.round(l.wait/60)})}${others?tr(' · next buses {x}',{x:others}):''}</small>`:(others?`<small>${tr('Next buses {x}',{x:others})}</small>`:'')}
-        <small class="lvrow" data-live="${i}">${live.ok?liveText(i):''}</small><button class="stopsBtn" data-k="${i}">${open?'▾':'▸'} ${tr(n>1?'{n} stops · {m} min':'{n} stop · {m} min',{n,m:dur})}</button></div></div>`;
+        <small class="lvrow" data-live="${i}">${live.ok?liveText(i):''}</small>${(()=>{ const g=searchIdx[stopGroup[P.stops[l.fromPos]]]; return g&&g.term&&g.stops.length>=2?`<button class="stopsBtn platBtn" data-s="${P.stops[l.fromPos]}">⌖ ${tr('Show where to board')}</button> `:''; })()}<button class="stopsBtn" data-k="${i}">${open?'▾':'▸'} ${tr(n>1?'{n} stops · {m} min':'{n} stop · {m} min',{n,m:dur})}</button></div></div>`;
       if(open) for(const m of mids) h+=`<div class="leg mid"><div class="t">${fmt(m.t)}</div><div class="bar" style="--c:${r[2]}"></div><div class="d">${esc(SNAME[m.s])}</div></div>`;
       h+=`<div class="leg"><div class="t">${fmt(last.arr)}</div><div class="bar end" style="--c:${r[2]}"></div><div class="d"><b>${tr('Get off at {s}',{s:esc(SNAME[PL.stops[last.toPos]])})}</b></div></div>`;
     }
@@ -1797,6 +1800,32 @@ function alertTick(){ clearTimeout(alertTick._t); if(!alertSt) return; const now
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) alertTick(); });
 setTimeout(alertTick,2000);
 
+/* ---- terminals of the selected trip: the exact platform where you board (and get off to change), not the whole terminal ---- */
+function tripPlatforms(){ if(state.sel<0) return []; const it=state.itins[state.sel]; if(!it) return []; const out=[]; const L=it.legs;
+  L.forEach((l,i)=>{ if(l.type!=='ride'||l.cont) return; const P=D.pats[l.p], s0=P.stops[l.fromPos], g=searchIdx[stopGroup[s0]];
+    if(g&&g.term&&g.stops.length>=2) out.push({s:s0,g,ri:P.route,kind:'board'});
+    let j=i; while(L[j+1]&&L[j+1].type==='ride'&&L[j+1].cont) j++; const nx=L.slice(j+1).find(x=>x.type==='ride');
+    const e=D.pats[L[j].p].stops[L[j].toPos], ge=searchIdx[stopGroup[e]]; if(nx&&ge&&ge.term&&ge.stops.length>=2) out.push({s:e,g:ge,ri:P.route,kind:'off'}); });
+  return out; }
+function tripTermGroups(){ const t=tripPlatforms(); return t.length?new Set(t.map(x=>x.g)):null; }
+function drawPlatforms(){ if(view.s<0.9) return; const list=tripPlatforms(); if(!list.length) return; const placed=[];
+  ctx.save(); ctx.textBaseline='middle';
+  for(const c of list.sort((a,b)=>(a.kind==='board')-(b.kind==='board'))){ const [mx,my]=markerPos(c.s); const [px,py]=w2s(mx,my); if(px<-120||px>W+120||py<-80||py>H+80) continue;
+    const r=D.routes[c.ri], board=c.kind==='board', txt=tr(board?'Board here':'Get off here');
+    ctx.font='700 10.5px Inter,sans-serif'; const cw=board?ctx.measureText(r[0]).width+10:0; ctx.font='700 12px Inter,sans-serif'; const tw=ctx.measureText(txt).width;
+    const w=cw+tw+(board?24:18), h=26; let up=true, bx=px-w/2, by=py-h-14;
+    if(placed.some(q=>bx<q[2]&&bx+w>q[0]&&by<q[3]&&by+h>q[1])){ up=false; by=py+14; }        // the other callout is above: go below
+    placed.push([bx,by,bx+w,by+h]);
+    ctx.shadowColor='rgba(0,0,0,.25)'; ctx.shadowBlur=8; ctx.shadowOffsetY=2; ctx.fillStyle=board?MS.ink:MS.stopFill; rr_(bx,by,w,h,13); ctx.fill(); ctx.shadowBlur=0; ctx.shadowOffsetY=0;
+    if(!board){ ctx.strokeStyle=MS.stopLine; ctx.lineWidth=1; ctx.stroke(); }
+    ctx.beginPath(); if(up){ ctx.moveTo(px-6,by+h-0.5); ctx.lineTo(px,py-6); ctx.lineTo(px+6,by+h-0.5); } else { ctx.moveTo(px-6,by+0.5); ctx.lineTo(px,py+6); ctx.lineTo(px+6,by+0.5); } ctx.closePath(); ctx.fillStyle=board?MS.ink:MS.stopFill; ctx.fill();
+    let x=bx+9; if(board){ ctx.font='700 10.5px Inter,sans-serif'; ctx.fillStyle=r[2]; rr_(x,by+5,cw,16,4); ctx.fill(); ctx.fillStyle=r[4]||'#fff'; ctx.fillText(r[0],x+5,by+13.5); x+=cw+7; }
+    ctx.font='700 12px Inter,sans-serif'; ctx.fillStyle=board?MS.halo:MS.ink; ctx.fillText(txt,x,by+13.5);
+    // the platform itself
+    ctx.beginPath(); ctx.arc(px,py,6.5,0,7); ctx.fillStyle=board?r[2]:MS.stopFill; ctx.fill(); ctx.lineWidth=2.5; ctx.strokeStyle=MS.ink; ctx.stroke(); }
+  ctx.restore(); }
+function showPlatform(s){ const [x,y]=markerPos(s); userMoved=true; if(innerWidth<760) $('panel').classList.add('collapsed');   // phone: fold the sheet so the terminal is visible
+  requestAnimationFrame(()=>{ const {padL,padB}=panelPad(), S=3.2; flyTo(x-(padL-60)/2/S, y-(padB-40)/2/S, S); }); }
 /* ---- tapping a live bus: what it is, how late, when it reaches your stop ---- */
 let busCardId=null;
 function openBusCard(id){ busCardId=id; busCardFill(); busCardPos(); }
