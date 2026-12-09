@@ -273,7 +273,7 @@ button{ -webkit-tap-highlight-color:transparent }
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-08.5";
+const APP_VERSION="2026-12-08.6";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -574,11 +574,12 @@ function routeColor(ri){ const r=D.routes[ri]; return r[2]||'#888'; }
 /* ---- street network shared by the lines: chains of street between junctions, each with the lines using it ----
    Lines sharing a street are drawn side by side ("lanes"), each in its own colour, so a busy avenue reads as a
    bundle of parallel lines instead of one smudge. */
-let CH=null, chainRoutes=null, routeChains=null;
+let CH=null, chainRoutes=null, routeChains=null, routeSign=null;
 function buildNet(){ if(!D.net) return; const c=D.net.c; CH=new Array(c.length);
   for(let i=0;i<c.length;i++){ const e=c[i], a=[]; let x=0,y=0; for(let k=0;k<e.length;k+=2){ x+=e[k]; y+=e[k+1]; a.push([x,y]); } CH[i]=a; }
-  const cr=Array.from({length:CH.length},()=>new Set()), rc=new Map();
-  D.pats.forEach(P=>{ const ri=P.route; if(!rc.has(ri)) rc.set(ri,new Set()); const s=rc.get(ri); for(const r of P.path){ const k=Math.abs(r)-1; cr[k].add(ri); s.add(k); } });
+  const cr=Array.from({length:CH.length},()=>new Set()), rc=new Map(); routeSign=new Map();
+  D.pats.forEach(P=>{ const ri=P.route; if(!rc.has(ri)){ rc.set(ri,new Set()); routeSign.set(ri,new Map()); } const s=rc.get(ri), sg=routeSign.get(ri);
+    for(const r of P.path){ const k=Math.abs(r)-1; cr[k].add(ri); s.add(k); if(!sg.has(k)) sg.set(k,r>0?1:-1); } });
   chainRoutes=cr.map(s=>[...s].sort((a,b)=>catRank(a)-catRank(b)||a-b)); routeChains=rc; }
 // a polyline moved sideways by d metres (left of its direction), with mitred corners
 function offsetLine(pts,d){ if(!d) return pts; const n=pts.length, out=new Array(n);
@@ -594,11 +595,12 @@ const _netCache=new Map();
 function netPaths(){ if(!CH) return routePaths; if(view.s<0.22) return netPathsAt(null);
   return netPathsAt(laneBucket()); }
 function netPathsAt(bk){ const key=bk==null?'c':bk; let r=_netCache.get(key); if(r) return r;
-  const s=bk==null?0:Math.pow(1.3,bk), sp=bk==null?0:Math.min(3.2,Math.max(1.5,1+s*1.6))/s;     // lane spacing: ~1.5–3 px on screen
+  const s=bk==null?0:Math.pow(1.3,bk), sp=bk==null?0:Math.min(2.4,Math.max(1.4,1+s*1.1))/s;     // lane spacing: ~1.5–3 px on screen
   const pths=new Map();
   const band=bk==null?0:(5+s*22)/s;                 // a busy street never gets wider than this on screen
   for(let k=0;k<CH.length;k++){ const rs=chainRoutes[k]; const n=rs.length; if(!n) continue; const sk=Math.min(sp,band/n);
-    rs.forEach((ri,j)=>{ const pts=offsetLine(CH[k],(j-(n-1)/2)*sk); let p=pths.get(ri); if(!p) pths.set(ri,p=new Path2D());
+    const sg=routeSign.get(rs[0]).get(k)||1;      // left/right as seen by the first line travelling it
+    rs.forEach((ri,j)=>{ const pts=offsetLine(CH[k],(j-(n-1)/2)*sk*sg); let p=pths.get(ri); if(!p) pths.set(ri,p=new Path2D());
       p.moveTo(pts[0][0],-pts[0][1]); for(let i=1;i<pts.length;i++) p.lineTo(pts[i][0],-pts[i][1]); }); }
   const order=c=>({EXPRESSO:9,'LIGEIRÃO':8,LIGEIRINHO:7,INTERBAIRROS:6,TRONCAL:5}[c]||1);
   r=[...pths].map(([ri,p])=>({ri,p,cat:D.routes[ri][3]})).sort((a,b)=>order(a.cat)-order(b.cat));
@@ -607,10 +609,10 @@ function netPathsAt(bk){ const key=bk==null?'c':bk; let r=_netCache.get(key); if
 const _selCache=new Map();
 function selPaths(items,wpx){ // items: [{ri, chains:[k...] , pi?}]
   const key=items.map(i=>i.id).join(',')+'|'+laneBucket()+'|'+wpx; let r=_selCache.get(key); if(r) return r;
-  const use=new Map(); items.forEach((it,j)=>{ for(const k of it.chains){ let a=use.get(k); if(!a) use.set(k,a=[]); if(!a.includes(j)) a.push(j); } });
+  const use=new Map(); items.forEach((it,j)=>{ for(const k of it.chains.keys()){ let a=use.get(k); if(!a) use.set(k,a=[]); if(!a.includes(j)) a.push(j); } });
   let maxN=1; for(const a of use.values()) maxN=Math.max(maxN,a.length);
-  const lanePx=Math.min(wpx,Math.max(2.5,64/maxN)), sp=lanePx/view.s; const paths=items.map(()=>new Path2D());
-  for(const [k,a] of use){ a.sort((x,y)=>x-y); a.forEach((j,q)=>{ const pts=offsetLine(CH[k],(q-(a.length-1)/2)*sp); const p=paths[j]; p.moveTo(pts[0][0],-pts[0][1]); for(let i=1;i<pts.length;i++) p.lineTo(pts[i][0],-pts[i][1]); }); }
+  const lanePx=Math.min(wpx,Math.max(2,40/maxN)), sp=lanePx/view.s; const paths=items.map(()=>new Path2D());
+  for(const [k,a] of use){ a.sort((x,y)=>x-y); const sg=items[a[0]].chains.get(k)||1; a.forEach((j,q)=>{ const pts=offsetLine(CH[k],(q-(a.length-1)/2)*sp*sg); const p=paths[j]; p.moveTo(pts[0][0],-pts[0][1]); for(let i=1;i<pts.length;i++) p.lineTo(pts[i][0],-pts[i][1]); }); }
   r={paths,lanePx}; if(_selCache.size>6) _selCache.delete(_selCache.keys().next().value); _selCache.set(key,r); return r; }
 // points along a pattern from stop position a to stop position b
 function patPts(P,a,b){ const out=[]; const i0=P.sidx[a], i1=P.sidx[b];
@@ -820,7 +822,7 @@ function buildTermZones(){ termZones=[]; const Rb=38;
     const h=hull(pts); const path=new Path2D(); h.forEach(([x,y],i)=>i?path.lineTo(x,-y):path.moveTo(x,-y)); path.closePath();
     let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity; for(const [x,y] of h){ x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
     termZones.push({g,h,path,x0,y0,x1,y1}); } }
-const ZONE_S=0.35;      // zoom from which terminals are drawn as areas
+const ZONE_S=Infinity;   // terminal areas: switched off      // zoom from which terminals are drawn as areas
 function visZones(){ if(view.s<ZONE_S||!searchIdx) return []; if(!termZones) buildTermZones(); const [wx0,wy1]=s2w(0,0),[wx1,wy0]=s2w(W,H); return termZones.filter(z=>z.x1>wx0&&z.x0<wx1&&z.y1>wy0&&z.y0<wy1); }
 function inZone(zs,x,y){ for(const z of zs){ if(x<z.x0||x>z.x1||y<z.y0||y>z.y1) continue; const h=z.h; let ins=false; for(let i=0,j=h.length-1;i<h.length;j=i++){ if(((h[i][1]>y)!==(h[j][1]>y))&&(x<(h[j][0]-h[i][0])*(y-h[i][1])/(h[j][1]-h[i][1])+h[i][0])) ins=!ins; } if(ins) return true; } return false; }
 function termClip(zs){ if(!zs.length) return null; const [wx0,wy1]=s2w(-50,-50),[wx1,wy0]=s2w(W+50,H+50); const p=new Path2D(); p.rect(wx0,-wy1,wx1-wx0,wy1-wy0); for(const z of zs) p.addPath(z.path); return p; }
@@ -841,7 +843,7 @@ function drawLabels(){
 }
 // bus network gets quieter as you zoom in, so streets and stops stay readable
 function netAlpha(big){ const s=view.s; if(s<0.3) return big?0.8:0.4; if(s<0.8) return big?0.6:0.32; if(s<1.1) return big?0.4:0.3; return big?0.3:0.4; }
-function netWidth(big){ const s=view.s; if(s<0.3) return big?3.2:1.4; if(s<0.8) return big?3.4:1.8; if(s<1.1) return big?3:1.6; return big?2.4:1.3; }
+function netWidth(big){ const s=view.s; if(s<0.22) return big?2.6:1.2; if(s<0.8) return big?2:1.3; return big?1.8:1.2; }
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 function drawItin(){ const hasItin=state.sel>=0;
   if(hasItin){ const it=state.itins[state.sel];
@@ -888,13 +890,15 @@ function render(){
     // dim everything underneath so the selection pops
     ctx.restore(); ctx.save(); ctx.setTransform(DPR,0,0,DPR,0,0); ctx.globalAlpha=THEME==='dark'?0.55:0.5; ctx.fillStyle=BMSTYLE.bg; ctx.fillRect(0,0,W,H); ctx.globalAlpha=1;
     ctx.translate(W/2,H/2); ctx.scale(view.s,view.s); ctx.translate(-view.x,view.y); if(zclip) ctx.clip(zclip,'evenodd'); ctx.lineJoin='round'; ctx.lineCap='round';
-    let wd=Math.min(9,Math.max(5,3+view.s*3));
+    let wd=Math.min(4.5,Math.max(3,2.2+view.s*1.6));
     let items;
-    if(CH){ const sel=hp? [...hp].map(pi=>({id:'p'+pi,ri:D.pats[pi].route,chains:D.pats[pi].path.map(r=>Math.abs(r)-1)})) : [...hl].map(ri=>({id:'r'+ri,ri,chains:[...(routeChains.get(ri)||[])]}));
+    if(CH){ let sel;
+      if(hp){ const by=new Map(); for(const pi of [...hp].sort((a,b)=>a-b)){ const P=D.pats[pi]; let it=by.get(P.route); if(!it) by.set(P.route,it={id:'',ri:P.route,chains:new Map()}); it.id+='p'+pi; for(const r of P.path){ const k=Math.abs(r)-1; if(!it.chains.has(k)) it.chains.set(k,r>0?1:-1); } } sel=[...by.values()]; }
+      else sel=[...hl].map(ri=>({id:'r'+ri,ri,chains:routeSign.get(ri)||new Map()}));
       sel.sort((a,b)=>catRank(a.ri)-catRank(b.ri)||a.ri-b.ri); const sp=selPaths(sel,wd); wd=sp.lanePx; items=sel.map((x,j)=>({p:sp.paths[j],c:routeColor(x.ri)})); }
     else items=hp? [...hp].map(pi=>({p:patPath(pi),c:routeColor(D.pats[pi].route)})) : routePaths.filter(r=>hl.has(r.ri)).map(r=>({p:r.p,c:routeColor(r.ri)}));
-    for(const it of items){ ctx.strokeStyle=THEME==='dark'?'rgba(0,0,0,.7)':'rgba(0,0,0,.35)'; ctx.lineWidth=(wd+5)/view.s; ctx.stroke(it.p); }
-    for(const it of items){ ctx.strokeStyle=MS.halo; ctx.lineWidth=(wd+3)/view.s; ctx.stroke(it.p); }
+    for(const it of items){ ctx.strokeStyle=THEME==='dark'?'rgba(0,0,0,.7)':'rgba(0,0,0,.35)'; ctx.lineWidth=(wd+2.5)/view.s; ctx.stroke(it.p); }
+    for(const it of items){ ctx.strokeStyle=MS.halo; ctx.lineWidth=(wd+1.2)/view.s; ctx.stroke(it.p); }
     for(const it of items){ ctx.strokeStyle=it.c; ctx.lineWidth=wd/view.s; ctx.stroke(it.p); }
     ctx.restore(); ctx.save();
     // direction chevrons along the selected direction
