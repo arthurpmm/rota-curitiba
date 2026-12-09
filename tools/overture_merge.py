@@ -1,6 +1,6 @@
 """Add Overture Maps places (theme=places) of the metropolitan cities to places.json.
 
-Only places outside Curitiba's border (Curitiba keeps its Foursquare + OSM places), with confidence >= 0.6
+Places outside Curitiba's border with confidence >= 0.6; inside it (already covered by Foursquare + OSM) only confidence >= 0.9
 and not closed. A place already present (same name nearby, as in fsq_merge.py) is skipped.
 
 Input: an Overture extract (parquet with id, name, cat, hier, basic, confidence, addr, city, status, lat, lon),
@@ -29,7 +29,7 @@ RULES = [("health_food_store", "supermarket"), ("shopping", "shop"), ("cultural*
  ("bakery", "bakery"), ("dessert", "cafe"), ("ice_cream", "cafe"), ("cafe", "cafe"), ("coffee", "cafe"), ("tea", "cafe"), ("juice", "cafe"),
  ("bar", "bar"), ("pub", "bar"), ("brewery", "bar"), ("night_club", "bar"), ("lounge", "bar"), ("restaurant", "restaurant"), ("casual_eatery", "restaurant"), ("food_and_drink", "restaurant"), ("eat_and_drink", "restaurant"),
  ("supermarket", "supermarket"), ("grocery", "supermarket"), ("convenience", "supermarket"), ("butcher", "supermarket"), ("food_and_beverage_store", "supermarket"),
- ("farmers_market", "market"), ("market", "market"), ("shopping_mall", "mall"), ("department_store", "mall"), ("pharmacy", "pharmacy"), ("drug_store", "pharmacy"),
+ ("farmers_market", "market"), ("market", "market"), ("shopping_mall", "mall"), ("department_store", "shop"), ("pharmacy", "pharmacy"), ("drug_store", "pharmacy"),
  ("hospital", "hospital"), ("emergency", "hospital"), ("urgent_care", "hospital"), ("dental", "clinic"), ("dentist", "clinic"), ("police", "public"), ("law_enforcement", "public"), ("doctor", "clinic"), ("clinic", "clinic"), ("medical", "clinic"), ("health", "clinic"), ("diagnostics", "clinic"),
  ("veterinar*", "pet"), ("animal", "pet"), ("pet", "pet"), ("hair", "beauty"), ("beauty", "beauty"), ("nail", "beauty"), ("spa", "beauty"), ("barber", "beauty"), ("personal_care", "beauty"),
  ("gym", "gym"), ("fitness", "gym"), ("yoga", "gym"), ("stadium", "sport"), ("sport", "sport"),
@@ -67,7 +67,7 @@ rows = duckdb.sql(f"select name, cat, hier, confidence, addr, city, status, lat,
 seen = set(); added = collections.Counter(); skipped = collections.Counter()
 for name, cat, hier, conf, addr, city, status, la, lo in rows:
     if status and status != "open": skipped["closed"] += 1; continue
-    if CTB.contains(Point(lo, la)): skipped["curitiba"] += 1; continue
+    if conf < 0.9 and CTB.contains(Point(lo, la)): skipped["curitiba"] += 1; continue
     h = (hier or cat or "")
     if any(d in h for d in DROP): skipped["noise"] += 1; continue
     name = re.sub(r"\s+", " ", name).strip()

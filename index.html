@@ -290,7 +290,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.23";
+const APP_VERSION="2026-12-09.24";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -1349,7 +1349,8 @@ function snapToShape(ri, pts){
   for(let k=1;k<chain.length;k++){ const a=chain[k-1], b=chain[k]; for(let i=a.i+1;i<=b.i;i++) out.push(sh[i]); out.push([b.px,b.py]); }
   return out;
 }
-function panelPad(){ const wide=innerWidth>=760; let padB=wide?20:Math.min(innerHeight*0.62,460); if(!wide){ const pn=$('panel'); if(pn){ const t=pn.getBoundingClientRect().top; if(t>0&&t<innerHeight) padB=Math.max(padB,innerHeight-t+12); } } return {padL:wide?400:20,padB}; }
+function panelPad(){ const wide=innerWidth>=760; let padB=wide?20:Math.min(innerHeight*0.62,460); if(!wide){ const pn=$('panel'); if(pn&&pn.classList.contains('searching')){ const v=parseFloat(pn.style.getPropertyValue('--sheetH')); padB=(v>0?v:innerHeight*0.62)+12; }   // raised for typing: it is about to settle back
+    else if(pn){ const t=pn.getBoundingClientRect().top; if(t>0&&t<innerHeight) padB=Math.max(padB,innerHeight-t+12); } } return {padL:wide?400:20,padB}; }
 function fitTo(pts){ if(!pts.length)return; const from={s:view.s}; let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; for(const [x,y] of pts){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
   const {padL,padB}=panelPad(), padT=40, padR=60;
   const sw=Math.max(W-padL-padR,80), sh=Math.max(H-padT-padB,80);
