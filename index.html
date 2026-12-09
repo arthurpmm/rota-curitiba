@@ -290,7 +290,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.30";
+const APP_VERSION="2026-12-09.31";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -1668,16 +1668,18 @@ async function liveTick(){ live.timer=null; const key=live.key; if(!key) return;
   try{ const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),8000);
     const r=await fetch(LIVE_URL+'/live?l='+encodeURIComponent(key.split(':')[1]),{signal:ctl.signal,cache:'no-store'}); clearTimeout(to); if(!r.ok) throw new Error(r.status); const j=await r.json();
     if(key!==live.key) return;
-    live.ok=!!j.ok; live.warm=!!j.warm; live.fails=0;
+    /* the relay drops URBS after 10 min unused; for about a minute after reconnecting its answer is incomplete (first empty, then
+       filling as buses report): keep the buses already known and ask again soon, rather than showing an empty line */
+    live.warm=!!j.ok&&!!j.warm; live.ok=!!j.ok||(live.ok&&live.buses.size>0); live.fails=0;
     const seen=new Set(), now=performance.now();
     for(const [id,line,la,lo,dthr,st,sent,dest,dtime] of j.b||[]){ seen.add(id); const x=(lo-LON0)*KX, y=(la-LAT0)*KY; let b=live.buses.get(id);
       if(!b){ b={id,x,y,fx:x,fy:y,t0:0,ang:null}; live.buses.set(id,b); }
       else if(Math.hypot(b.x-x,b.y-y)>3){ const c=busPos(b,now); (b.trail=b.trail||[]).push([b.x,b.y]); if(b.trail.length>3) b.trail.shift(); b.fx=c[0]; b.fy=c[1]; if(Math.hypot(x-b.x,y-b.y)>15) b.ang=Math.atan2(y-b.y,x-b.x); b.x=x; b.y=y; b.t0=now; }
       Object.assign(b,{line,dthr,st,sent,dest,dtime}); }
-    for(const id of [...live.buses.keys()]) if(!seen.has(id)) live.buses.delete(id);
+    if(live.warm) for(const id of [...live.buses.keys()]) if(!seen.has(id)) live.buses.delete(id);
     liveMatch(); liveDOM(); alertLive(); liveReveal(); if(busCardId) busCardFill(); draw();
   }catch(e){ if(key===live.key){ live.fails++; if(live.fails>=3&&live.ok){ live.ok=false; live.legs.clear(); liveDOM(); draw(); } } }
-  finally{ live.busy=false; if(live.key===key&&liveCtx()) live.timer=setTimeout(liveTick, live.ok&&!live.warm?8000:15000); } }
+  finally{ live.busy=false; if(live.key===key&&liveCtx()) live.timer=setTimeout(liveTick, live.fails?Math.min(30000,4000*2**live.fails):live.warm?15000:4000); } }
 function busPos(b,now){ const k=b.t0?Math.min(1,(now-b.t0)/2500):1; if(k<1) draw(); const e=k<1?ease(k):1; return [b.fx+(b.x-b.fx)*e, b.fy+(b.y-b.fy)*e]; }
 const wrapD=x=>((x+43200)%86400+86400)%86400-43200;      // time difference, folded into ±12 h
 function nowFor(ref){ let n=nowSP().sec; if(ref!=null&&ref-n>43200) n+=86400; return n; }   // after midnight, trips are stored as 24:xx
