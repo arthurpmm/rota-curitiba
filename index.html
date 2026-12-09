@@ -239,7 +239,7 @@ button{ -webkit-tap-highlight-color:transparent }
 .busCard{position:fixed;z-index:25;min-width:220px;max-width:280px;padding:12px 14px 12px;border-radius:16px;border:1px solid var(--line);background:var(--panel,#fff);color:var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.28);font-size:12.5px;line-height:1.4;transform:translate(-50%,calc(-100% - 22px));pointer-events:auto}
 .busCard[hidden]{display:none}
 .busCard .bh{display:flex;align-items:flex-start;gap:7px;font-weight:700;font-size:13.5px;margin-bottom:4px;padding-right:22px}
-.busCard .mine{display:inline-block;white-space:nowrap;margin:0 0 4px!important;font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#fff;background:var(--accent);border-radius:20px;padding:1px 7px;margin-left:auto}
+.busCard .mine{display:table;white-space:nowrap;margin:2px 0 7px!important;font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#fff;background:var(--accent);border-radius:20px;padding:1px 7px;margin-left:auto}
 .busCard .bx{position:absolute;top:6px;right:6px;width:24px;height:24px;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:14px;cursor:pointer}
 .busCard small{display:block;color:var(--muted);margin-top:3px;font-size:11.5px}
 .busCard .lv{font-size:12.5px}
@@ -286,7 +286,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.10";
+const APP_VERSION="2026-12-09.11";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -1071,11 +1071,21 @@ function netWidth(big){ const s=view.s; if(s<0.22) return big?2.6:1.2; if(s<0.8)
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 function drawItin(){ const hasItin=state.sel>=0;
   if(hasItin){ const it=state.itins[state.sel];
+    // the whole route of each line you ride, faded: where the bus comes from and where it goes after you get off
+    ctx.save(); ctx.setLineDash([]); ctx.lineCap='round'; ctx.lineJoin='round'; ctx.globalAlpha=0.28; ctx.lineWidth=4.5;
+    for(const l of it.legs){ if(l.type!=='ride') continue; const pts=patLine(l.p); ctx.beginPath(); pts.forEach(([x,y],i)=>{ const [px,py]=w2s(x,y); i?ctx.lineTo(px,py):ctx.moveTo(px,py); }); ctx.strokeStyle=routeColor(D.pats[l.p].route); ctx.stroke(); }
+    ctx.restore();
     // reveal: the trip draws itself from start to end
     const R=state.reveal; let budget=Infinity;
     if(R&&R.it===it){ const p=Math.min(1,(performance.now()-R.t)/850); if(p<1) requestAnimationFrame(draw);
       if(!R.total){ let L=0; for(const l of it.legs){ const pp=legPoints(l); for(let i=1;i<pp.length;i++) L+=Math.hypot(pp[i][0]-pp[i-1][0],pp[i][1]-pp[i-1][1]); } R.total=L; }
       budget=ease(p)*R.total; }
+    /* the rest of each line you ride, faded: where it comes from and where it goes after you get off */
+    ctx.save(); ctx.lineJoin='round'; ctx.lineCap='round'; ctx.setLineDash([]); const doneP=new Set();
+    for(const l of it.legs){ if(l.type!=='ride'||doneP.has(l.p)) continue; doneP.add(l.p); const pp=patLine(l.p); if(pp.length<2) continue;
+      ctx.beginPath(); pp.forEach(([x,y],i)=>{ const [px,py]=w2s(x,y); i?ctx.lineTo(px,py):ctx.moveTo(px,py); });
+      ctx.globalAlpha=0.5; ctx.strokeStyle=MS.halo; ctx.lineWidth=7; ctx.stroke(); ctx.globalAlpha=lum(routeColor(D.pats[l.p].route))>0.55?0.5:0.35; ctx.strokeStyle=routeColor(D.pats[l.p].route); ctx.lineWidth=4.5; ctx.stroke(); }
+    ctx.restore();
     for(const l of it.legs){ if(budget<=0) break; let pts=legPoints(l);
       if(budget<Infinity){ const cut=[pts[0]]; let used=0; for(let i=1;i<pts.length;i++){ const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]); if(used+d>=budget){ const t=(budget-used)/d; cut.push([pts[i-1][0]+(pts[i][0]-pts[i-1][0])*t,pts[i-1][1]+(pts[i][1]-pts[i-1][1])*t]); used=budget; break; } cut.push(pts[i]); used+=d; } budget-=used; if(budget>0) cut.len=pts.len; if(cut.length<2) break; if(budget<=0){ pts=cut; pts._partial=true; } }
       ctx.beginPath(); pts.forEach(([x,y],i)=>{const [px,py]=w2s(x,y); i?ctx.lineTo(px,py):ctx.moveTo(px,py);});
