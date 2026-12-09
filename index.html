@@ -285,7 +285,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.5";
+const APP_VERSION="2026-12-09.6";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -546,7 +546,7 @@ function buildItin(rounds,k,s,wDest,t0,day){
   legs.reverse();
   // two walks in a row (walk to a stop, then walk on): show as one walk
   for(let i=legs.length-1;i>0;i--){ const a=legs[i-1], b=legs[i]; if(a.type==='walk'&&b.type==='walk'){ const m={type:'walk',from:a.from,to:b.to,dur:a.dur+(a.xfer?MIN_XFER:0)+b.dur,xfer:b.xfer};
-      try{ const pa=a.from==='orig'?[state.from.x,state.from.y]:markerPos(a.from), pb=b.to==='dest'?[state.to.x,state.to.y]:markerPos(b.to); const wp=walkPath(pa[0],pa[1],pb[0],pb[1]); if(wp&&wp.len){ const d=streetSec(wp.len); if(d<m.dur) m.dur=d; } }catch(e){}
+      try{ const pa=a.from==='orig'?[state.from.x,state.from.y]:markerPos(a.from), pb=b.to==='dest'?[state.to.x,state.to.y]:markerPos(b.to); const wp=walkPath(pa[0],pa[1],pb[0],pb[1]); if(wp&&wp.len){ const d=streetSec(wp.cost||wp.len); if(d<m.dur) m.dur=d; } }catch(e){}
       legs.splice(i-1,2,m); } }
   // same line continuing (URBS splits some runs at timing points): mark as "stay on board"
   for(let i=0;i<legs.length;i++){ const a=legs[i]; if(a.type!=='ride')continue; let j=i+1; while(j<legs.length&&legs[j].type==='walk'&&legs[j].dur<45)j++; const b=legs[j];
@@ -875,7 +875,7 @@ let WG=null;
 async function loadWalk(){
   try{ const r=await fetch('walk.json?v='+APP_VERSION); if(!r.ok) return; const j=await r.json();
     const nN=j.n.length/2, X=new Float32Array(nN), Y=new Float32Array(nN); for(let i=0;i<nN;i++){ X[i]=j.n[2*i]; Y[i]=j.n[2*i+1]; }
-    const nE=j.e.length/3, EA=new Int32Array(nE), EB=new Int32Array(nE), EL=new Float32Array(nE); for(let i=0;i<nE;i++){ EA[i]=j.e[3*i]; EB[i]=j.e[3*i+1]; EL[i]=j.e[3*i+2]; }
+    const nE=j.e.length/3, EA=new Int32Array(nE), EB=new Int32Array(nE), EL=new Float32Array(nE), CF=new Float32Array(nE), CB=new Float32Array(nE); for(let i=0;i<nE;i++){ EA[i]=j.e[3*i]; EB[i]=j.e[3*i+1]; EL[i]=Math.max(1,j.e[3*i+2]); CF[i]=j.c?j.c[2*i]:EL[i]; CB[i]=j.c?j.c[2*i+1]:EL[i]; }   // CF/CB: walking cost a→b / b→a in flat metres (slopes, stairs)
     // full geometry of each edge (a ... b) for snapping and drawing
     const geo=new Array(nE); for(let i=0;i<nE;i++){ const g=j.g[i]; const pts=[[X[EA[i]],Y[EA[i]]]]; let x=X[EA[i]], y=Y[EA[i]]; for(let k=0;k<g.length;k+=2){ x+=g[k]; y+=g[k+1]; pts.push([x,y]); } pts.push([X[EB[i]],Y[EB[i]]]); geo[i]=pts; }
     // adjacency (CSR)
@@ -884,7 +884,7 @@ async function loadWalk(){
     // grid of edges for snapping
     const G=120, grid=new Map(); const key=(a,b)=>a*100003+b;
     for(let i=0;i<nE;i++){ const seen=new Set(); for(const [x,y] of geo[i]){ const k=key(Math.floor(x/G),Math.floor(y/G)); if(seen.has(k))continue; seen.add(k); let a=grid.get(k); if(!a) grid.set(k,a=[]); a.push(i); } }
-    WG={X,Y,EA,EB,EL,geo,deg,adj,grid,G,key,cache:new Map()}; draw(); setTimeout(refineFootpaths,50);
+    WG={X,Y,EA,EB,EL,CF,CB,geo,deg,adj,grid,G,key,cache:new Map()}; draw(); setTimeout(refineFootpaths,50);
   }catch(e){ console.warn('walk graph',e); } }
 function snapWalk(x,y){ const {grid,G,key,geo}=WG; let best=null;
   for(let r=0;r<=3&&!best;r++){ const gx=Math.floor(x/G), gy=Math.floor(y/G);
@@ -896,9 +896,9 @@ function snapWalk(x,y){ const {grid,G,key,geo}=WG; let best=null;
 function walkPath(ax,ay,bx,by){
   if(!WG) return null; const ck=Math.round(ax)+','+Math.round(ay)+'>'+Math.round(bx)+','+Math.round(by); if(WG.cache.has(ck)) return WG.cache.get(ck);
   const A=snapWalk(ax,ay), B=snapWalk(bx,by); let res=null;
-  if(A&&B&&A.d<250&&B.d<250){ const {X,Y,EA,EB,EL,geo,deg,adj}=WG;
+  if(A&&B&&A.d<250&&B.d<250){ const {X,Y,EA,EB,EL,CF,CB,geo,deg,adj}=WG; let cost=0;
     const part=(S,toStart)=>{ const P=geo[S.e]; return toStart? P.slice(0,S.k+1).concat([[S.px,S.py]]).reverse() : [[S.px,S.py]].concat(P.slice(S.k+1)); };   // from the snap point to node a / node b
-    if(A.e===B.e){ const P=geo[A.e]; const pts=[[ax,ay],[A.px,A.py]]; if(A.s<=B.s){ for(let k=A.k+1;k<=B.k;k++) pts.push(P[k]); } else { for(let k=A.k;k>B.k;k--) pts.push(P[k]); } pts.push([B.px,B.py],[bx,by]); res=pts; }
+    if(A.e===B.e){ const P=geo[A.e]; const pts=[[ax,ay],[A.px,A.py]]; if(A.s<=B.s){ for(let k=A.k+1;k<=B.k;k++) pts.push(P[k]); } else { for(let k=A.k;k>B.k;k--) pts.push(P[k]); } pts.push([B.px,B.py],[bx,by]); res=pts; cost=A.d+B.d+Math.abs(B.s-A.s)*(B.s>=A.s?CF[A.e]:CB[A.e])/EL[A.e]; }
     else {
       // A*: start from both ends of A's edge, finish at either end of B's edge
       const n=X.length, dist=new Float64Array(n).fill(Infinity), prev=new Int32Array(n).fill(-1), pe=new Int32Array(n).fill(-1);
@@ -906,20 +906,21 @@ function walkPath(ax,ay,bx,by){
       const pop=()=>{ const top=heap[0], last=heap.pop(); if(heap.length){ heap[0]=last; let i=0; for(;;){ const l=2*i+1,r=l+1; let m=i; if(l<heap.length&&heap[l][0]<heap[m][0])m=l; if(r<heap.length&&heap[r][0]<heap[m][0])m=r; if(m===i)break; [heap[m],heap[i]]=[heap[i],heap[m]]; i=m; } } return top; };
       const hx=B.px, hy=B.py, hfun=v=>Math.hypot(X[v]-hx,Y[v]-hy);
       const LA=EL[A.e], LB=EL[B.e];
-      const sA=EA[A.e], sB=EB[A.e]; dist[sA]=A.s; dist[sB]=Math.max(0,LA-A.s); push(sA,dist[sA]+hfun(sA)); push(sB,dist[sB]+hfun(sB));
-      const tA=EA[B.e], tB=EB[B.e]; const tailA=B.s, tailB=Math.max(0,LB-B.s);
+      const sA=EA[A.e], sB=EB[A.e]; dist[sA]=A.s*CB[A.e]/LA; dist[sB]=Math.max(0,LA-A.s)*CF[A.e]/LA; push(sA,dist[sA]+hfun(sA)); push(sB,dist[sB]+hfun(sB));
+      const tA=EA[B.e], tB=EB[B.e]; const tailA=B.s*CF[B.e]/LB, tailB=Math.max(0,LB-B.s)*CB[B.e]/LB;
       let bestT=Infinity, bestEnd=-1, it=0;
       while(heap.length && it++<200000){ const [f,v]=pop(); if(f>=bestT) break; const dv=dist[v]; if(f>dv+hfun(v)+1e-6) continue;
         if(v===tA && dv+tailA<bestT){ bestT=dv+tailA; bestEnd=v; } if(v===tB && dv+tailB<bestT){ bestT=dv+tailB; bestEnd=v; }
-        for(let k=deg[v];k<deg[v+1];k++){ const e=adj[k]; const w=EA[e]===v?EB[e]:EA[e]; const nd=dv+EL[e]; if(nd<dist[w]){ dist[w]=nd; prev[w]=v; pe[w]=e; push(w,nd+hfun(w)); } } }
+        for(let k=deg[v];k<deg[v+1];k++){ const e=adj[k]; const fw=EA[e]===v, w=fw?EB[e]:EA[e]; const nd=dv+(fw?CF[e]:CB[e]); if(nd<dist[w]){ dist[w]=nd; prev[w]=v; pe[w]=e; push(w,nd+hfun(w)); } } }
       if(bestEnd>=0){ const nodes=[]; for(let v=bestEnd; v>=0; v=prev[v]) { nodes.push(v); if(v===sA||v===sB) break; } nodes.reverse();
         const pts=[[ax,ay]].concat(part(A, nodes[0]===sA));
         for(let i=1;i<nodes.length;i++){ const e=pe[nodes[i]]; const P=geo[e]; const seq=EA[e]===nodes[i-1]?P:P.slice().reverse(); for(let k=1;k<seq.length;k++) pts.push(seq[k]); }
-        const tail=part(B, bestEnd===tA).reverse(); for(const p of tail) pts.push(p); pts.push([bx,by]); res=pts; } } }
+        const tail=part(B, bestEnd===tA).reverse(); for(const p of tail) pts.push(p); pts.push([bx,by]); res=pts; cost=bestT+A.d+B.d; } }
+    if(res) res.cost=cost; }
   const S0=Math.hypot(bx-ax,by-ay);
-  if(res){ let L=0; for(let i=1;i<res.length;i++) L+=Math.hypot(res[i][0]-res[i-1][0],res[i][1]-res[i-1][1]); if(L>S0*3+400) res=null; else res.len=L; }
+  if(res){ let L=0; for(let i=1;i<res.length;i++) L+=Math.hypot(res[i][0]-res[i-1][0],res[i][1]-res[i-1][1]); if(L>S0*3+400) res=null; else { res.len=L; if(!res.cost) res.cost=L; } }
   // short hop across a (divided) street: people just cross, the map's carriageways have no crossing links
-  if(S0<150 && (!res || res.len>S0*2.2+80)){ res=[[ax,ay],[bx,by]]; res.len=S0*1.2; }   // only when the streets force a big detour
+  if(S0<150 && (!res || res.len>S0*2.2+80)){ res=[[ax,ay],[bx,by]]; res.len=S0*1.2; res.cost=res.len; }   // only when the streets force a big detour
   WG.cache.set(ck,res); return res; }
 // street distance from a point to many stops at once (bounded Dijkstra), reusing buffers
 let _wd=null, _wt=null;
@@ -927,22 +928,22 @@ const _ss=new Map();
 function stopSnap(s){ let v=_ss.get(s); if(v===undefined){ v=snapWalk(SX[s],SY[s]); if(v&&v.d>250) v=null; _ss.set(s,v); } return v; }
 function streetDists(x,y,maxD){ // -> function(stop) => metres or Infinity
   const A=snapWalk(x,y); if(!A||A.d>250) return null;
-  const {X,EA,EB,EL,deg,adj}=WG; const n=X.length; if(!_wd){ _wd=new Float64Array(n).fill(Infinity); _wt=[]; }
+  const {X,EA,EB,EL,CF,CB,deg,adj}=WG; const n=X.length; if(!_wd){ _wd=new Float64Array(n).fill(Infinity); _wt=[]; }
   for(const v of _wt) _wd[v]=Infinity; _wt.length=0;
   const heap=[]; const push=(v,f)=>{ heap.push([f,v]); let i=heap.length-1; while(i){ const p=(i-1)>>1; if(heap[p][0]<=heap[i][0])break; [heap[p],heap[i]]=[heap[i],heap[p]]; i=p; } };
   const pop=()=>{ const top=heap[0], last=heap.pop(); if(heap.length){ heap[0]=last; let i=0; for(;;){ const l=2*i+1,r=l+1; let m=i; if(l<heap.length&&heap[l][0]<heap[m][0])m=l; if(r<heap.length&&heap[r][0]<heap[m][0])m=r; if(m===i)break; [heap[m],heap[i]]=[heap[i],heap[m]]; i=m; } } return top; };
   const set=(v,d)=>{ if(d<_wd[v]){ if(_wd[v]===Infinity) _wt.push(v); _wd[v]=d; push(v,d); } };
-  set(EA[A.e],A.d+A.s); set(EB[A.e],A.d+Math.max(0,EL[A.e]-A.s));
+  set(EA[A.e],A.d+A.s*CB[A.e]/EL[A.e]); set(EB[A.e],A.d+Math.max(0,EL[A.e]-A.s)*CF[A.e]/EL[A.e]);
   while(heap.length){ const [dv,v]=pop(); if(dv>_wd[v]) continue; if(dv>maxD) break;
-    for(let k=deg[v];k<deg[v+1];k++){ const e=adj[k]; const w=EA[e]===v?EB[e]:EA[e]; set(w,dv+EL[e]); } }
+    for(let k=deg[v];k<deg[v+1];k++){ const e=adj[k]; const fw=EA[e]===v; set(fw?EB[e]:EA[e],dv+(fw?CF[e]:CB[e])); } }
   return s=>{ const S=stopSnap(s); const st=Math.hypot(SX[s]-x,SY[s]-y); const cross=st<150? st*1.2 : Infinity; if(!S) return isFinite(cross)?cross:null;   // null: stop not on the street graph
-    const net = S.e===A.e ? A.d+Math.abs(A.s-S.s)+S.d : Math.min(_wd[EA[S.e]]+S.s, _wd[EB[S.e]]+Math.max(0,EL[S.e]-S.s))+S.d;
+    const r=e=>1/EL[e]; const net = S.e===A.e ? A.d+Math.abs(A.s-S.s)*(S.s>=A.s?CF[A.e]:CB[A.e])*r(A.e)+S.d : Math.min(_wd[EA[S.e]]+S.s*CF[S.e]*r(S.e), _wd[EB[S.e]]+Math.max(0,EL[S.e]-S.s)*CB[S.e]*r(S.e))+S.d;
     return (st<150 && net>st*2.2+80) ? cross : net; }; }
 // walking transfers between stops recomputed on the street graph, a few hundred stops at a time
 function refineFootpaths(){ let i=0; const step=()=>{ const t=performance.now();
     while(i<N && performance.now()-t<12){ const s=i++; const f=streetDists(SX[s],SY[s],MAX_XFER*1.6); if(!f) continue; const out=[];
       for(const [j] of nearStops(SX[s],SY[s],MAX_XFER)){ if(j===s) continue; let m=f(j); if(m===null){ m=Math.hypot(SX[s]-SX[j],SY[s]-SY[j])*DETOUR; }
-        const st=Math.hypot(SX[s]-SX[j],SY[s]-SY[j]); if(stopGroup[j]===stopGroup[s] && st<200) m=Math.min(m,st*1.2);   // platforms of one terminal/station: walk inside it
+        const st=Math.hypot(SX[s]-SX[j],SY[s]-SY[j]); if(stopGroup[j]===stopGroup[s] && st<200){ const g=searchIdx[stopGroup[s]]; m=Math.min(m,st*1.2); if(g&&g.term&&st>50) m+=40; }   // platforms of one terminal/station: walk inside it; big terminals: stairs, crowds, ~30 s more
         if(m<=MAX_XFER*1.6) out.push(j, streetSec0(m)+MIN_XFER); }
       foot[s]=out; }
     if(i<N) setTimeout(step,0); else { window.footRefined=performance.now(); if(window._restored && state.from && state.to && state.itins.length){ const sel=state.sel, v=state.view, ol=state.openLegs; const cam={...view}; restoring=true; plan(state.arriveBy!=null?null:state.t0); state.sel=Math.min(sel,state.itins.length-1); state.view=v; state.openLegs=ol; renderResults(); stopCam(); Object.assign(view,cam); state.reveal=null; draw(); restoring=false; window._restored=false; } } };
@@ -951,13 +952,13 @@ function refineFootpaths(){ let i=0; const step=()=>{ const t=performance.now();
 let BM=null;
 async function loadBasemap(){
   try{ const r=await fetch('basemap.json?v='+APP_VERSION); if(!r.ok) return; const j=await r.json();
-    const layers={}; for(const k in j.layers){ const p=new Path2D(); for(const enc of j.layers[k]){ let x=0,y=0; for(let i=0;i<enc.length;i+=2){ x+=enc[i]; y+=enc[i+1]; if(i===0)p.moveTo(x,-y); else p.lineTo(x,-y);} if(+k>=6) p.closePath(); } layers[k]=p; }
+    const layers={}; for(const k in j.layers){ const p=new Path2D(); for(const enc of j.layers[k]){ let x=0,y=0; for(let i=0;i<enc.length;i+=2){ x+=enc[i]; y+=enc[i+1]; if(i===0)p.moveTo(x,-y); else p.lineTo(x,-y);} if(+k>=6&&+k!==10) p.closePath(); } layers[k]=p; }
     const labels=j.labels.map(([n,x,y,a,L,c])=>({n,x,y,a,L,c})).sort((a,b)=>a.c-b.c||b.L-a.L);
     BM={layers,labels}; draw();
   }catch(e){ console.warn('basemap',e); }
 }
-const BM_LIGHT={ bg:'#f1f0ec', water:'#b5d3e0', park:'#d5e6cc', wood:'#c8dcb9', cem:'#dbe3d4', casing:'#d6d3cb', majCase:'#c9c5bc', major:'#ffffff', sec:'#ffffff', road:'#ffffff', label:'#6b6a66', halo:'rgba(255,255,255,.9)' };
-const BM_DARK ={ bg:'#131817', water:'#1d4157', park:'#1b3324', wood:'#192f21', cem:'#1f2b24', casing:'#0b0e0e', majCase:'#0e1211', major:'#535c58', sec:'#454e4a', road:'#363e3b', label:'#aab3ae', halo:'rgba(14,18,18,.95)' };
+const BM_LIGHT={ bg:'#f1f0ec', water:'#b5d3e0', park:'#d5e6cc', wood:'#c8dcb9', cem:'#dbe3d4', casing:'#d6d3cb', majCase:'#c9c5bc', major:'#ffffff', sec:'#ffffff', road:'#ffffff', label:'#6b6a66', halo:'rgba(255,255,255,.9)', path:'#c4bfb4', plaza:'#e9e6df' };
+const BM_DARK ={ bg:'#131817', water:'#1d4157', park:'#1b3324', wood:'#192f21', cem:'#1f2b24', casing:'#0b0e0e', majCase:'#0e1211', major:'#535c58', sec:'#454e4a', road:'#363e3b', label:'#aab3ae', halo:'rgba(14,18,18,.95)', path:'#4b5550', plaza:'#1c2220' };
 const BMSTYLE=Object.assign({},BM_LIGHT);
 const MS_LIGHT={ net:'#8d948f', stopFill:'#ffffff', stopLine:'#59625d', stopText:'#3a403c', ink:'#1b1f1d', halo:'#ffffff', walk:'#4d5560', pinLine:'#ffffff' };
 const MS_DARK ={ net:'#7c8682', stopFill:'#181d1b', stopLine:'#9aa4a0', stopText:'#c9d1cd', ink:'#e7ece9', halo:'#121615', walk:'#b5bec8', pinLine:'#121615' };
@@ -967,7 +968,7 @@ function drawBasemap(){
   const s=view.s, L=BM.layers;
   ctx.save(); ctx.translate(W/2,H/2); ctx.scale(s,s); ctx.translate(-view.x,view.y); ctx.lineJoin='round'; ctx.lineCap='round';
   const fill=(k,c)=>{ if(L[k]){ ctx.fillStyle=c; ctx.fill(L[k],'evenodd'); } };
-  fill(9,BMSTYLE.cem); fill(8,BMSTYLE.wood); fill(7,BMSTYLE.park); fill(6,BMSTYLE.water);
+  fill(9,BMSTYLE.cem); fill(8,BMSTYLE.wood); fill(7,BMSTYLE.park); fill(6,BMSTYLE.water); if(s>0.35) fill(11,BMSTYLE.plaza);
   const line=(k,c,px)=>{ if(L[k]&&px>0.25){ ctx.strokeStyle=c; ctx.lineWidth=px/s; ctx.stroke(L[k]); } };
   line(5,BMSTYLE.water,Math.min(2,0.8+s*2)); line(4,BMSTYLE.water,Math.min(6,1.2+s*6));
   // road widths in screen px by zoom
@@ -976,6 +977,8 @@ function drawBasemap(){
   line(2,BMSTYLE.casing,wTer+(s>0.15?1.2:0)); line(1,BMSTYLE.casing,wSec+1.2); line(0,BMSTYLE.majCase,wMaj+1.4);
   if(wRes>0.4) line(3,BMSTYLE.road,wRes);
   line(2,BMSTYLE.road,wTer); line(1,BMSTYLE.sec,wSec); line(0,BMSTYLE.major,wMaj);
+  // footpaths, stairs and park paths: thin dashes from neighbourhood zoom
+  if(s>0.6&&L[10]){ ctx.setLineDash([3/s,2.5/s]); ctx.lineCap='butt'; line(10,BMSTYLE.path,Math.min(2.2,0.6+s*1.1)); ctx.setLineDash([]); ctx.lineCap='round'; }
   ctx.restore();
 }
 /* ---- terminals: a solid area at close zoom, with the tangle of bus paths inside it hidden ---- */
@@ -1444,7 +1447,7 @@ function plan(laterFrom){
   const bestEnd=Math.min(...list.map(i=>i.end)); if(!arrive) list=list.filter(i=>i.end<=bestEnd+(PREF==='best'||PREF==='fast'?40:75)*60);
   // at most 2 departures of the same combination of lines
   const perSig=new Map(); list.sort(arrive?((a,b)=>b.start-a.start):((a,b)=>a.end-b.end)); list=list.filter(i=>{ const s=itinSig(i).replace(/@\d+/g,''); const n=perSig.get(s)||0; perSig.set(s,n+1); return n<2; });
-  const wpath=walkPath(o.x,o.y,d.x,d.y); const wd=wpath&&wpath.len? streetSec(wpath.len) : directWalk(o.x,o.y,d.x,d.y);
+  const wpath=walkPath(o.x,o.y,d.x,d.y); const wd=wpath&&wpath.len? streetSec(wpath.cost||wpath.len) : directWalk(o.x,o.y,d.x,d.y);
   const ws=arrive?T-wd:t0;
   if(wd<60*60) list.push({walkOnly:true,start:ws,end:ws+wd,walk:wd,legs:[{type:'walk',from:'orig',to:'dest',dur:wd,start:ws,end:ws+wd}],rides:0});
   const base=arrive? (it=>-it.start) : (it=>it.end);
