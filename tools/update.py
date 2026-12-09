@@ -76,6 +76,9 @@ def main():
             shutil.copyfileobj(s, o)
     run(os.path.join(TOOLS, "metro.py"), metro, os.path.join(TOOLS, "data", "amep_lines.json"), out)
     run(os.path.join(TOOLS, "addr.py"), raw, pref, out, os.path.join(tmp, "addr.txt"))
+    with lzma.open(os.path.join(TOOLS, "data", "rmc_addresses.txt.xz"), "rb") as s, open(os.path.join(tmp, "rmc_addr.txt"), "wb") as o:
+        shutil.copyfileobj(s, o)
+    run(os.path.join(TOOLS, "rmc_addr.py"), os.path.join(tmp, "rmc_addr.txt"), out)      # streets of the metropolitan cities
     d = json.load(open(out, encoding="utf-8"))
     d["addr"]["pois"] = []                                   # places live in places.json
     for r in d["routes"]:

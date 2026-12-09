@@ -13,8 +13,8 @@ Z = 14; tiles = {}
 for f in os.listdir(demdir):
     if f.endswith('.png'): x, y = map(int, f[:-4].split('_')); tiles[(x, y)] = f
 xs = sorted({k[0] for k in tiles}); ys = sorted({k[1] for k in tiles})
-X0, Y0 = xs[0], ys[0]; Wt, Ht = len(xs), len(ys)
-dem = np.zeros((Ht*256, Wt*256), np.float32)
+X0, Y0 = xs[0], ys[0]; Wt, Ht = xs[-1]-xs[0]+1, ys[-1]-ys[0]+1          # tiles need not form a full rectangle
+dem = np.full((Ht*256, Wt*256), np.nan, np.float32)                   # missing tile: unknown height (treated as flat)
 for (x, y), f in tiles.items():
     a = np.asarray(Image.open(os.path.join(demdir, f)).convert('RGB'), np.float32)
     dem[(y-Y0)*256:(y-Y0+1)*256, (x-X0)*256:(x-X0+1)*256] = a[:, :, 0]*256 + a[:, :, 1] + a[:, :, 2]/256 - 32768
@@ -24,7 +24,8 @@ def elev(lat, lon):
     i, j = int(py), int(px)
     if not (0 <= i < dem.shape[0]-1 and 0 <= j < dem.shape[1]-1): return None
     fy, fx = py-i, px-j
-    return (dem[i, j]*(1-fx)*(1-fy) + dem[i, j+1]*fx*(1-fy) + dem[i+1, j]*(1-fx)*fy + dem[i+1, j+1]*fx*fy)
+    v = (dem[i, j]*(1-fx)*(1-fy) + dem[i, j+1]*fx*(1-fy) + dem[i+1, j]*(1-fx)*fy + dem[i+1, j+1]*fx*fy)
+    return None if v != v else float(v)
 def toll(x, y): return LAT0 + y/KY, LON0 + x/KX
 # ---------- ways ----------
 NOWALK = {"motorway", "motorway_link"}
