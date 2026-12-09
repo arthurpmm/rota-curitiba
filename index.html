@@ -290,7 +290,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.28";
+const APP_VERSION="2026-12-09.29";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -335,7 +335,7 @@ const PT={
  ' · the transfer is outside a terminal, so it costs a new fare unless it is an URBS temporal-integration point (URBS card only)':' · a baldeação é fora de terminal: paga nova tarifa, a menos que seja um ponto de integração temporal da URBS (só com cartão URBS)',
  ' · transfers are outside a terminal, so each costs a new fare unless it is an URBS temporal-integration point (URBS card only)':' · as baldeações são fora de terminal: cada uma paga nova tarifa, a menos que seja um ponto de integração temporal da URBS (só com cartão URBS)',
  'Restaurant':'Restaurante','Fast food':'Lanchonete','Café':'Café','Bar':'Bar','Bakery':'Padaria','Supermarket':'Supermercado','Market':'Mercado','Shopping mall':'Shopping','Shop':'Loja','Pharmacy':'Farmácia','Hospital':'Hospital','Clinic':'Clínica','School':'Escola','University':'Universidade','Bank':'Banco','Gas station':'Posto de gasolina','Place of worship':'Templo / igreja','Library':'Biblioteca','Culture':'Cultura','Museum':'Museu','Sight':'Ponto turístico','Hotel':'Hotel','Park':'Parque','Sports':'Esportes','Gym':'Academia','Public service':'Serviço público','Bikes':'Bicicletas','Pets':'Pets','Beauty':'Beleza','Cars':'Carros','Office':'Escritório','Service':'Serviço','Place':'Lugar',
- 'At {s} now':'Em {s} agora','At {s} in {m} min ({t})':'Em {s} em {m} min ({t})','Running late':'Atrasado','Running early':'Adiantado','Next timing point: {p}':'Próximo ponto de controle: {p}','Bus {v} · GPS at {t}':'Ônibus {v} · GPS às {t}','Your bus':'Seu ônibus','Waiting at the terminal to start its trip':'Aguardando no terminal para começar a viagem',
+ 'At {s} now':'Em {s} agora','At {s} in {m} min ({t})':'Em {s} em {m} min ({t})','Running late':'Atrasado','Running early':'Adiantado','Next timing point: {p}':'Próximo ponto de controle: {p}','Bus {v} · GPS at {t}':'Ônibus {v} · GPS às {t}','Your bus':'Seu ônibus','no signal for {m} min':'sem sinal há {m} min','Waiting at the terminal to start its trip':'Aguardando no terminal para começar a viagem',
  'Remind me when to leave':'Avisar a hora de sair','Leave now':'Sair agora','Leave at <b>{t}</b> · in {m} min':'Saia às <b>{t}</b> · em {m} min','You’ll get a notification, even with the screen locked.':'Você vai receber uma notificação, mesmo com a tela bloqueada.','Keep this page open to be alerted.':'Deixe esta página aberta para ser avisado.','Cancel the alert':'Cancelar o alerta',
  'For an alert with the screen locked, add Rota Curitiba to your Home Screen (Share → Add to Home Screen), open it from there and set the alert again.':'Para receber o alerta com a tela bloqueada, adicione o Rota Curitiba à Tela de Início (Compartilhar → Adicionar à Tela de Início), abra por lá e ative o alerta de novo.',
  'Notifications are off, so keep this page open to be alerted.':'As notificações estão desativadas; deixe esta página aberta para ser avisado.','Couldn’t set up notifications, so keep this page open to be alerted.':'Não foi possível ativar as notificações; deixe esta página aberta para ser avisado.',
@@ -1705,7 +1705,7 @@ function liveCands(pi,pos,day,n,col,maxF=Infinity){ const P=D.pats[pi], code=D.r
   const g0=searchIdx[stopGroup[P.stops[0]]], startsAtTerm=!!(g0&&g0.term);
   if(isMetro(P.route)) return out;        /* URBS's GPS feed has no AMEP buses */
   const others=live.oth.get(pi)||(live.oth.set(pi,D.pats.map((Q,qi)=>qi).filter(qi=>qi!==pi&&D.pats[qi].route===P.route&&D.pats[qi].head!==P.head)),live.oth.get(pi));
-  for(const b of live.buses.values()){ if(b.line!==code||gpsAge(b.dthr,n)>330) continue;
+  for(const b of live.buses.values()){ if(b.line!==code||gpsAge(b.dthr,n)>600) continue;   // silent buses stay up to 10 min (they often pause reporting in traffic)
     const whole=projStops(P,b.x,b.y,0,P.stops.length-1); if(!whole||whole.d>130) continue;
     /* standing at the first stop of this direction: it is about to start it (its sign may still show the trip it just finished),
        and leaves at its scheduled time */
@@ -1787,12 +1787,13 @@ function drawLive(top){ if(!top) liveHits.length=0; if(!live.key||!live.ok){ if(
   const list=[...live.buses.values()].filter(b=>b.rel&&!!b.rel.mine===!!top).sort((a,b)=>(a.rel.mine?1:0)-(b.rel.mine?1:0));
   const placed=[];
   for(const b of list.reverse()){ const [x,y]=busPos(b,now); const [px,py]=w2s(x,y); if(px<-30||px>W+30||py<-30||py>H+30) continue;
+    const ga=gpsAge(b.dthr,nowSP().sec)>180?0.5:1; ctx.globalAlpha=ga;   // GPS silent for a while: faded
     const r=b.rel, R0=r.mine?13:11.5, w=R0*2+4, h=R0*2+4;
     if(!r.mine&&placed.some(q=>Math.hypot(q[0]-px,q[1]-py)<R0*1.7)) continue; placed.push([px,py]); liveHits.push({px,py,w,h,id:b.id});
     // fading trail of its last positions
     if(b.trail&&b.trail.length){ const tp=[...b.trail.map(q=>w2s(q[0],q[1])),[px,py]]; ctx.lineCap='round'; ctx.strokeStyle=r.col;
-      for(let i=1;i<tp.length;i++){ ctx.globalAlpha=0.12+0.3*i/tp.length; ctx.lineWidth=3+3*i/tp.length; ctx.beginPath(); ctx.moveTo(tp[i-1][0],tp[i-1][1]); ctx.lineTo(tp[i][0],tp[i][1]); ctx.stroke(); } ctx.globalAlpha=1; }
-    if(r.mine){ const ph=(now%1600)/1600; draw(); ctx.globalAlpha=0.4*(1-ph); ctx.fillStyle=r.col; ctx.beginPath(); ctx.arc(px,py,R0+2+ph*16,0,7); ctx.fill(); ctx.globalAlpha=1; }
+      for(let i=1;i<tp.length;i++){ ctx.globalAlpha=ga*(0.12+0.3*i/tp.length); ctx.lineWidth=3+3*i/tp.length; ctx.beginPath(); ctx.moveTo(tp[i-1][0],tp[i-1][1]); ctx.lineTo(tp[i][0],tp[i][1]); ctx.stroke(); } ctx.globalAlpha=ga; }
+    if(r.mine){ const ph=(now%1600)/1600; draw(); ctx.globalAlpha=ga*0.4*(1-ph); ctx.fillStyle=r.col; ctx.beginPath(); ctx.arc(px,py,R0+2+ph*16,0,7); ctx.fill(); ctx.globalAlpha=ga; }
     const ring=r.mine?MS.ink:'#fff';
     // pointer in the direction it is driving
     if(b.ang!=null){ const a=-b.ang, tx=px+Math.cos(a)*(R0+7), ty=py+Math.sin(a)*(R0+7);
@@ -1803,7 +1804,7 @@ function drawLive(top){ if(!top) liveHits.length=0; if(!live.key||!live.ok){ if(
     ctx.font=`800 ${r.txt.length>3?8.5:r.mine?10.5:9.5}px Inter,sans-serif`; ctx.textAlign='center'; ctx.fillStyle=lum(r.col)>0.62?'#1b1f1d':'#fff'; ctx.fillText(r.txt,px,py+0.5);
     if(r.mine){ const t=tr('Your bus').toUpperCase(); ctx.font='800 9.5px Inter,sans-serif'; const tw=ctx.measureText(t).width+12, ty=py-R0-15;
       ctx.fillStyle=MS.ink; rr_(px-tw/2,ty-8,tw,16,8); ctx.fill(); ctx.fillStyle=MS.halo; ctx.fillText(t,px,ty+0.5); liveHits[liveHits.length-1].tag=[px-tw/2,ty-8,px+tw/2,ty+8]; }
-    ctx.textAlign='left'; }
+    ctx.textAlign='left'; ctx.globalAlpha=1; }
   ctx.textBaseline='alphabetic'; if(top) busCardPos(); }
 
 /* ================= leave alerts =================
@@ -1903,7 +1904,7 @@ function busCardFill(){ const el=$('busCard'); if(!el) return; const b=busCardId
   else if(b.rel.wait) lines+=`<div>${tr('Waiting at the terminal to start its trip')}</div>`;
   else if(b.st) lines+=`<div class="lv${b.st==='late'?' late':b.st==='early'?' early':''}"><i></i>${tr(b.st==='late'?'Running late':b.st==='early'?'Running early':'on time')}</div>`;
   if(b.dest) lines+=`<small>${tr('Next timing point: {p}',{p:esc(b.dest.replace(/\b\w/g,c=>c).toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase()))})}${b.dtime?' · '+esc(b.dtime):''}</small>`;
-  lines+=`<small>${tr('Bus {v} · GPS at {t}',{v:esc(b.id),t:esc(b.dthr||'?')})}</small>`;
+  { const ag=Math.floor(gpsAge(b.dthr,nowSP().sec)/60); lines+=`<small>${tr('Bus {v} · GPS at {t}',{v:esc(b.id),t:esc(b.dthr||'?')})}${ag>=3?' · '+tr('no signal for {m} min',{m:ag}):''}</small>`; }
   el.innerHTML=`<button class="bx" id="bcX" aria-label="Close">✕</button><div class="bh">${ri>=0?lineChip(ri):''}<span>${ri>=0?esc(r[1]):esc(b.line)}</span></div>${b.rel.mine?`<span class="mine">${tr('Your bus')}</span>`:''}${lines}`;
   el.hidden=false; $('bcX').onclick=e=>{ e.stopPropagation(); closeBusCard(); }; }
 function busCardPos(){ const el=$('busCard'); if(!el||el.hidden||!busCardId) return; const b=live.buses.get(busCardId); if(!b){ closeBusCard(); return; }
