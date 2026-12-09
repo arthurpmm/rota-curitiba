@@ -273,7 +273,7 @@ button{ -webkit-tap-highlight-color:transparent }
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-08.9";
+const APP_VERSION="2026-12-09.1";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -999,8 +999,7 @@ function render(){
   if(zclip) ctx.clip(zclip,'evenodd');
   ctx.lineJoin='round'; ctx.lineCap='round';
   const hl=state.stopSel&&state.stopSel.routes; const close=view.s>=1.1;
-  for(const r of netPaths()){ const big=r.cat==='EXPRESSO'||r.cat==='LIGEIRÃO';
-    if(hl&&hl.has(r.ri)) continue;                                  // drawn on top below
+  if(!(hasItin||hl)) for(const r of netPaths()){ const big=r.cat==='EXPRESSO'||r.cat==='LIGEIRÃO';   // with a line or trip selected, the other lines are hidden (faded ones looked like extra grey lines)
     ctx.strokeStyle=routeColor(r.ri);
     ctx.globalAlpha=(hasItin||hl)?(close?0.12:0.1):netAlpha(big); ctx.lineWidth=netWidth(big)/view.s; ctx.stroke(r.p); }
   const hp=state.stopSel&&state.stopSel.pats;
