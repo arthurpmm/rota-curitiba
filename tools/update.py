@@ -1,4 +1,4 @@
-"""Weekly URBS timetable refresh for Rota Curitiba.
+"""Weekly URBS + AMEP (metropolitan) timetable refresh for Rota Curitiba.
 
 Downloads the newest URBS open-data snapshot from dadosabertos.c3sl.ufpr.br,
 rebuilds data.json with the same steps used to build the app, and bumps the app
@@ -38,7 +38,7 @@ def newest_date():
 
 def content(d):
     """Everything that matters for routing, without the snapshot date."""
-    return json.dumps({k: d[k] for k in ("routes", "stops", "pats")}, sort_keys=True)   # timetables, stops, lines
+    return json.dumps({k: d.get(k) for k in ("routes", "stops", "pats")}, sort_keys=True)   # timetables, stops, lines
 
 
 def main():
@@ -64,6 +64,17 @@ def main():
     out = os.path.join(tmp, "data.json")
     run = lambda *a: subprocess.run([sys.executable, "-I", *a], check=True)
     run(os.path.join(TOOLS, "build.py"), raw, pref, out)
+    metro = os.path.join(tmp, "metro_raw.json")          # AMEP metropolitan lines (editor.mobilibus.com, project 190vp)
+    try:
+        run(os.path.join(TOOLS, "metro_fetch.py"), metro)
+    except Exception as e:
+        print("AMEP download failed, using the last good download:", e)
+        with lzma.open(os.path.join(TOOLS, "data", "metro_raw.json.xz"), "rb") as s, open(metro, "wb") as o:
+            shutil.copyfileobj(s, o)
+    else:
+        with open(metro, "rb") as s, lzma.open(os.path.join(TOOLS, "data", "metro_raw.json.xz"), "wb", preset=9) as o:
+            shutil.copyfileobj(s, o)
+    run(os.path.join(TOOLS, "metro.py"), metro, os.path.join(TOOLS, "data", "amep_lines.json"), out)
     run(os.path.join(TOOLS, "addr.py"), raw, pref, out, os.path.join(tmp, "addr.txt"))
     d = json.load(open(out, encoding="utf-8"))
     d["addr"]["pois"] = []                                   # places live in places.json

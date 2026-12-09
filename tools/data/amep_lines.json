@@ -1,0 +1,1157 @@
+{
+"702": [
+600,
+590,
+"Linha Direta (Ligeirinho)"
+],
+"206": [
+600,
+590,
+"Linha Direta (Ligeirinho)"
+],
+"304": [
+600,
+590,
+"Linha Direta (Ligeirinho)"
+],
+"607": [
+600,
+590,
+"Linha Direta (Ligeirinho)"
+],
+"A01": [
+600,
+590,
+"Troncal"
+],
+"A04": [
+600,
+590,
+"Linha Direta (Ligeirinho)"
+],
+"A05": [
+600,
+590,
+"Madrugueiro"
+],
+"A06": [
+600,
+590,
+"Troncal"
+],
+"A07": [
+600,
+590,
+"Troncal"
+],
+"A11": [
+600,
+590,
+"Alimentador"
+],
+"A12": [
+600,
+590,
+"Alimentador"
+],
+"A13": [
+600,
+590,
+"Alimentador"
+],
+"A14": [
+600,
+590,
+"Alimentador"
+],
+"A16": [
+600,
+590,
+"Alimentador"
+],
+"A17": [
+600,
+590,
+"Alimentador"
+],
+"A18": [
+600,
+590,
+"Integração"
+],
+"A21": [
+600,
+590,
+"Alimentador"
+],
+"A22": [
+600,
+590,
+"Troncal"
+],
+"A23": [
+600,
+590,
+"Alimentador"
+],
+"A31": [
+600,
+590,
+"Integração"
+],
+"A32": [
+600,
+590,
+"Integração"
+],
+"A72": [
+600,
+590,
+"Convencional"
+],
+"A73": [
+600,
+590,
+"Convencional"
+],
+"A77": [
+600,
+590,
+"Convencional"
+],
+"A78": [
+600,
+590,
+"Convencional"
+],
+"A80": [
+600,
+590,
+"Convencional"
+],
+"B02": [
+600,
+590,
+"Linha Direta (Ligeirinho)"
+],
+"B03": [
+600,
+590,
+"Troncal"
+],
+"B05": [
+600,
+590,
+"Linha Direta (Ligeirinho)"
+],
+"B06": [
+600,
+590,
+"Troncal"
+],
+"B07": [
+600,
+590,
+"Linha Direta (Ligeirinho) (Sab. e Dom)"
+],
+"B11": [
+600,
+590,
+"Integração"
+],
+"B13": [
+600,
+590,
+"Alimentador"
+],
+"B14": [
+600,
+590,
+"Alimentador"
+],
+"B15": [
+600,
+590,
+"Alimentador"
+],
+"B16": [
+600,
+590,
+"Alimentador"
+],
+"B17": [
+600,
+590,
+"Alimentador"
+],
+"B18": [
+600,
+590,
+"Alimentador"
+],
+"B20": [
+600,
+590,
+"Integração"
+],
+"B22": [
+600,
+590,
+"Alimentador"
+],
+"B23": [
+600,
+590,
+"Alimentador"
+],
+"B24": [
+600,
+590,
+"Alimentador"
+],
+"B25": [
+600,
+590,
+"Integração"
+],
+"B26": [
+600,
+590,
+"Alimentador"
+],
+"B28": [
+600,
+590,
+"Alimentador"
+],
+"B29": [
+600,
+590,
+"Alimentador"
+],
+"B30": [
+600,
+590,
+"Alimentador"
+],
+"B33": [
+600,
+590,
+"Intercidades Integrado"
+],
+"B37": [
+600,
+590,
+"Alimentador"
+],
+"B38": [
+600,
+590,
+"Alimentador"
+],
+"B39": [
+600,
+590,
+"Integração"
+],
+"B41": [
+600,
+590,
+"Integração"
+],
+"B42": [
+600,
+590,
+"Integração"
+],
+"B43": [
+600,
+590,
+"Integração"
+],
+"B44": [
+600,
+590,
+"Alimentador"
+],
+"B45": [
+600,
+590,
+"Alimentador"
+],
+"B46": [
+600,
+590,
+"Alimentador"
+],
+"B56": [
+600,
+590,
+"Alimentador (Sab. e Dom)"
+],
+"B57": [
+600,
+590,
+"Integração (Sab. e Dom)"
+],
+"B58": [
+600,
+590,
+"Integração (Sab. e Dom)"
+],
+"B59": [
+600,
+590,
+"Alimentador (Sab. e Dom)"
+],
+"B69": [
+600,
+590,
+"Madrugueiro"
+],
+"B72": [
+600,
+590,
+"Troncal"
+],
+"B73": [
+600,
+590,
+"Convencional"
+],
+"B76": [
+600,
+590,
+"Convencional"
+],
+"B78": [
+600,
+590,
+"Convencional"
+],
+"B90": [
+600,
+590,
+"Alimentador (Sab. e Dom)"
+],
+"B91": [
+600,
+590,
+"Alimentador (Sab. e Dom)"
+],
+"C01": [
+600,
+590,
+"Expresso"
+],
+"C03": [
+600,
+590,
+"Troncal"
+],
+"C04": [
+600,
+590,
+"Linha Direta (Ligeirinho)"
+],
+"C05": [
+600,
+590,
+"Integração"
+],
+"C11": [
+600,
+590,
+"Intercidades Integrado"
+],
+"C12": [
+600,
+590,
+"Intercidades Integrado"
+],
+"C13": [
+600,
+590,
+"Intercidades Integrado"
+],
+"C15": [
+600,
+590,
+"Alimentador"
+],
+"C17": [
+600,
+590,
+"Alimentador"
+],
+"C18": [
+600,
+590,
+"Alimentador"
+],
+"C20": [
+600,
+590,
+"Alimentador"
+],
+"C22": [
+600,
+590,
+"Alimentador"
+],
+"C25": [
+600,
+590,
+"Alimentador"
+],
+"C27": [
+600,
+590,
+"Alimentador"
+],
+"C28": [
+600,
+590,
+"Alimentador"
+],
+"C29": [
+600,
+590,
+"Alimentador"
+],
+"C36": [
+600,
+590,
+"Integração"
+],
+"C38": [
+600,
+590,
+"Integração (Sab. e Dom)"
+],
+"C39": [
+600,
+590,
+"Alimentador (Sab. e Dom)"
+],
+"C41": [
+600,
+590,
+"Integração"
+],
+"C66": [
+600,
+590,
+"Convencional"
+],
+"C72": [
+600,
+590,
+"Convencional"
+],
+"D01": [
+600,
+590,
+"Troncal"
+],
+"D02": [
+600,
+590,
+"Troncal"
+],
+"D11": [
+600,
+590,
+"Alimentador"
+],
+"D12": [
+600,
+590,
+"Alimentador"
+],
+"D13": [
+600,
+590,
+"Alimentador"
+],
+"D15": [
+600,
+590,
+"Alimentador"
+],
+"D17": [
+600,
+590,
+"Alimentador"
+],
+"D18": [
+600,
+590,
+"Alimentador (Sab. e Dom)"
+],
+"D20": [
+600,
+590,
+"Alimentador"
+],
+"D21": [
+600,
+590,
+"Alimentador"
+],
+"D22": [
+600,
+590,
+"Intercidades Integrado"
+],
+"D23": [
+600,
+590,
+"Alimentador"
+],
+"D31": [
+600,
+590,
+"Alimentador"
+],
+"D66": [
+600,
+590,
+"Troncal"
+],
+"D69": [
+600,
+590,
+"Madrugueiro"
+],
+"D97": [
+600,
+590,
+"Alimentador (Sab. e Dom)"
+],
+"E01": [
+600,
+590,
+"Troncal"
+],
+"E03": [
+600,
+590,
+"Troncal"
+],
+"E11": [
+600,
+590,
+"Integração"
+],
+"E12": [
+600,
+590,
+"Integração"
+],
+"E21": [
+600,
+590,
+"Integração"
+],
+"E32": [
+600,
+590,
+"Integração"
+],
+"E67": [
+600,
+590,
+"Convencional"
+],
+"E68": [
+600,
+590,
+"Convencional"
+],
+"E71": [
+600,
+590,
+"Convencional"
+],
+"E72": [
+600,
+590,
+"Convencional"
+],
+"E73": [
+600,
+590,
+"Convencional"
+],
+"E76": [
+600,
+590,
+"Convencional"
+],
+"E77": [
+600,
+590,
+"Convencional"
+],
+"E78": [
+600,
+590,
+"Convencional"
+],
+"E79": [
+600,
+590,
+"Convencional"
+],
+"E99": [
+600,
+590,
+"Convencional"
+],
+"F01": [
+600,
+590,
+"Integração"
+],
+"F02": [
+600,
+590,
+"Linha Direta (Ligeirinho)"
+],
+"F03": [
+600,
+590,
+"Integração"
+],
+"F05": [
+600,
+590,
+"Integração"
+],
+"F12": [
+600,
+590,
+"Alimentador"
+],
+"F13": [
+600,
+590,
+"Alimentador"
+],
+"F14": [
+600,
+590,
+"Alimentador"
+],
+"F15": [
+600,
+590,
+"Alimentador"
+],
+"F16": [
+600,
+590,
+"Alimentador"
+],
+"F17": [
+600,
+590,
+"Alimentador"
+],
+"F18": [
+600,
+590,
+"Alimentador"
+],
+"F19": [
+600,
+590,
+"Alimentador"
+],
+"F22": [
+600,
+590,
+"Alimentador"
+],
+"F23": [
+600,
+590,
+"Alimentador"
+],
+"F24": [
+600,
+590,
+"Alimentador"
+],
+"F25": [
+600,
+590,
+"Alimentador"
+],
+"F26": [
+600,
+590,
+"Alimentador"
+],
+"F30": [
+600,
+590,
+"Alimentador"
+],
+"F32": [
+600,
+590,
+"Alimentador"
+],
+"F71": [
+600,
+590,
+"Convencional"
+],
+"F73": [
+600,
+590,
+"Intercidades"
+],
+"G11": [
+750,
+650,
+"Convencional"
+],
+"G71": [
+750,
+650,
+"Convencional"
+],
+"G72": [
+750,
+650,
+"Convencional"
+],
+"H01": [
+600,
+590,
+"Troncal"
+],
+"H02": [
+600,
+590,
+"Linha Direta (Ligeirinho)"
+],
+"H11": [
+600,
+590,
+"Integração"
+],
+"H12": [
+600,
+590,
+"Integração"
+],
+"H13": [
+600,
+590,
+"Integração"
+],
+"H20": [
+600,
+590,
+"Linha Direta (Ligeirinho)"
+],
+"H24": [
+600,
+590,
+"Integração"
+],
+"H97": [
+600,
+590,
+"Troncal (Sab. e Dom)"
+],
+"I11": [
+600,
+590,
+"Intercidades Integrado"
+],
+"I14": [
+600,
+590,
+"Intercidades Integrado"
+],
+"I17": [
+600,
+590,
+"Intercidades Integrado"
+],
+"I20": [
+600,
+590,
+"Intercidades Integrado"
+],
+"I21": [
+750,
+650,
+"Pinhais"
+],
+"I30": [
+590,
+null,
+"Intercidades"
+],
+"I32": [
+750,
+650,
+"Intercidades"
+],
+"I33": [
+600,
+590,
+"Intercidades Integrado"
+],
+"I40": [
+600,
+590,
+"Intercidades Integrado"
+],
+"I50": [
+600,
+590,
+"Intercidades Integrado"
+],
+"I60": [
+600,
+590,
+"Intercidades Integrado"
+],
+"I71": [
+600,
+590,
+"Intercidades"
+],
+"I90": [
+600,
+590,
+"Intercidades Integrado"
+],
+"I91": [
+600,
+590,
+"Intercidades Integrado"
+],
+"J02": [
+600,
+590,
+"Linha Direta (Ligeirinho)"
+],
+"J12": [
+600,
+590,
+"Integração"
+],
+"J16": [
+600,
+590,
+"Integração"
+],
+"J17": [
+600,
+590,
+"Integração"
+],
+"J18": [
+600,
+590,
+"Integração"
+],
+"J20": [
+600,
+590,
+"Integração"
+],
+"J62": [
+600,
+590,
+"Convencional"
+],
+"J71": [
+600,
+590,
+"Intercidades Integrado"
+],
+"J99": [
+0,
+0,
+"Alimentador"
+],
+"K01": [
+600,
+590,
+"Convencional (Sab. e Dom.)"
+],
+"K11": [
+600,
+590,
+"Intercidades Integrado"
+],
+"K71": [
+600,
+590,
+"Convencional"
+],
+"K72": [
+600,
+590,
+"Convencional"
+],
+"L01": [
+600,
+590,
+"Convencional (Sab.)"
+],
+"L11": [
+600,
+590,
+"Intercidades Integrado"
+],
+"L71": [
+600,
+590,
+"Convencional"
+],
+"L72": [
+600,
+590,
+"Convencional"
+],
+"L79": [
+600,
+590,
+"Convencional (Dom.)"
+],
+"N01": [
+600,
+590,
+"Integração"
+],
+"N11": [
+600,
+590,
+"CampinaBarras"
+],
+"N12": [
+600,
+590,
+"Alimentador"
+],
+"N23": [
+600,
+590,
+"Alimentador"
+],
+"N24": [
+600,
+590,
+"Alimentador"
+],
+"N61": [
+600,
+590,
+"Troncal"
+],
+"N62": [
+600,
+590,
+"Troncal"
+],
+"N72": [
+600,
+590,
+"Troncal"
+],
+"O11": [
+0,
+0,
+"Linha Local"
+],
+"O12": [
+0,
+0,
+"Linha Local"
+],
+"O13": [
+0,
+0,
+"Linha Local"
+],
+"O14": [
+0,
+0,
+"Linha Local"
+],
+"O15": [
+0,
+0,
+"Linha Local"
+],
+"O31": [
+600,
+590,
+"Integração"
+],
+"O62": [
+600,
+590,
+"Integração"
+],
+"O69": [
+600,
+590,
+"Madrugueiro"
+],
+"P01": [
+600,
+590,
+"Convencional"
+],
+"P11": [
+600,
+590,
+"Integração"
+],
+"P12": [
+600,
+590,
+"Integração"
+],
+"P13": [
+600,
+590,
+"Integração"
+],
+"P14": [
+600,
+590,
+"Integração"
+],
+"P15": [
+600,
+590,
+"Integração"
+],
+"P16": [
+600,
+590,
+"Integração"
+],
+"P17": [
+600,
+590,
+"Integração"
+],
+"P31": [
+550,
+525,
+"Linha Local"
+],
+"P32": [
+700,
+650,
+"Linha Local"
+],
+"P59": [
+600,
+590,
+"Integração"
+],
+"R11": [
+600,
+590,
+"Intercidades Integrado"
+],
+"R99": [
+0,
+0,
+"Alimentador"
+],
+"S01": [
+600,
+590,
+"Troncal"
+],
+"S02": [
+600,
+590,
+"Integração"
+],
+"S11": [
+600,
+590,
+"Alimentador"
+],
+"S12": [
+600,
+590,
+"Alimentador"
+],
+"S13": [
+600,
+590,
+"Alimentador"
+],
+"S14": [
+600,
+590,
+"Alimentador"
+],
+"S15": [
+600,
+590,
+"Alimentador"
+],
+"S16": [
+600,
+590,
+"Alimentador"
+],
+"S19": [
+600,
+590,
+"Alimentador"
+],
+"S31": [
+600,
+590,
+"Integração"
+],
+"S59": [
+600,
+590,
+"Alimentador"
+],
+"S89": [
+600,
+590,
+"Convencional"
+],
+"Y96": [
+600,
+590,
+"Alimentador"
+],
+"Y97": [
+600,
+590,
+"Alimentador"
+],
+"Y98": [
+600,
+590,
+"Alimentador"
+],
+"Y99": [
+600,
+590,
+"Alimentador"
+]
+}
