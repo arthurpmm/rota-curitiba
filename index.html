@@ -290,7 +290,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.26";
+const APP_VERSION="2026-12-09.27";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -335,7 +335,7 @@ const PT={
  ' · the transfer is outside a terminal, so it costs a new fare unless it is an URBS temporal-integration point (URBS card only)':' · a baldeação é fora de terminal: paga nova tarifa, a menos que seja um ponto de integração temporal da URBS (só com cartão URBS)',
  ' · transfers are outside a terminal, so each costs a new fare unless it is an URBS temporal-integration point (URBS card only)':' · as baldeações são fora de terminal: cada uma paga nova tarifa, a menos que seja um ponto de integração temporal da URBS (só com cartão URBS)',
  'Restaurant':'Restaurante','Fast food':'Lanchonete','Café':'Café','Bar':'Bar','Bakery':'Padaria','Supermarket':'Supermercado','Market':'Mercado','Shopping mall':'Shopping','Shop':'Loja','Pharmacy':'Farmácia','Hospital':'Hospital','Clinic':'Clínica','School':'Escola','University':'Universidade','Bank':'Banco','Gas station':'Posto de gasolina','Place of worship':'Templo / igreja','Library':'Biblioteca','Culture':'Cultura','Museum':'Museu','Sight':'Ponto turístico','Hotel':'Hotel','Park':'Parque','Sports':'Esportes','Gym':'Academia','Public service':'Serviço público','Bikes':'Bicicletas','Pets':'Pets','Beauty':'Beleza','Cars':'Carros','Office':'Escritório','Service':'Serviço','Place':'Lugar',
- 'At {s} now':'Em {s} agora','At {s} in {m} min ({t})':'Em {s} em {m} min ({t})','Running late':'Atrasado','Running early':'Adiantado','Next timing point: {p}':'Próximo ponto de controle: {p}','Bus {v} · GPS at {t}':'Ônibus {v} · GPS às {t}','Your bus':'Seu ônibus',
+ 'At {s} now':'Em {s} agora','At {s} in {m} min ({t})':'Em {s} em {m} min ({t})','Running late':'Atrasado','Running early':'Adiantado','Next timing point: {p}':'Próximo ponto de controle: {p}','Bus {v} · GPS at {t}':'Ônibus {v} · GPS às {t}','Your bus':'Seu ônibus','Waiting at the terminal to start its trip':'Aguardando no terminal para começar a viagem',
  'Remind me when to leave':'Avisar a hora de sair','Leave now':'Sair agora','Leave at <b>{t}</b> · in {m} min':'Saia às <b>{t}</b> · em {m} min','You’ll get a notification, even with the screen locked.':'Você vai receber uma notificação, mesmo com a tela bloqueada.','Keep this page open to be alerted.':'Deixe esta página aberta para ser avisado.','Cancel the alert':'Cancelar o alerta',
  'For an alert with the screen locked, add Rota Curitiba to your Home Screen (Share → Add to Home Screen), open it from there and set the alert again.':'Para receber o alerta com a tela bloqueada, adicione o Rota Curitiba à Tela de Início (Compartilhar → Adicionar à Tela de Início), abra por lá e ative o alerta de novo.',
  'Notifications are off, so keep this page open to be alerted.':'As notificações estão desativadas; deixe esta página aberta para ser avisado.','Couldn’t set up notifications, so keep this page open to be alerted.':'Não foi possível ativar as notificações; deixe esta página aberta para ser avisado.',
@@ -1711,7 +1711,7 @@ function liveCands(pi,pos,day,n,col,maxF=Infinity){ const P=D.pats[pi], code=D.r
        and leaves at its scheduled time */
     /* standing at the terminal where this direction starts: which departure it will run can't be told from its position (measured:
        wrong by ~9 min on average), so no live time for it — the trip keeps the timetable until the bus sets off */
-    if(whole.f<=0.35&&whole.d<=60&&startsAtTerm) continue;   // decided below, once we know which departures the moving buses are running
+    if(whole.f<=0.35&&whole.d<=60&&startsAtTerm){ if(col&&!b.rel) b.rel={col,txt:code,mine:false,wait:true}; continue; }   // still shown on the map, waiting at the terminal
     // direction: going backwards along the pattern, or clearly heading to the other direction's stops → not this one
     const hk=b.id+'|'+pi, h=live.hist.get(hk); if(!h||h.x!==b.x||h.y!==b.y) live.hist.set(hk,{f:whole.f,x:b.x,y:b.y,pf:h?(h.x!==b.x||h.y!==b.y?h.f:h.pf):null});
     const pf=live.hist.get(hk).pf; if(pf!=null&&whole.f<pf-0.3) continue;
@@ -1898,6 +1898,7 @@ function busCardFill(){ const el=$('busCard'); if(!el) return; const b=busCardId
     const stop=typeof li==='number'&&state.sel>=0&&state.itins[state.sel]?SNAME[D.pats[state.itins[state.sel].legs[li].p].stops[state.itins[state.sel].legs[li].fromPos]]:(state.stopSel?SNAME[state.stopSel.stops[0]]:'');
     lines+=`<div class="lv${Math.abs(dm)<=1?'':dm>0?' late':' early'}"><i></i>${delayTxt(dm)}</div>`;
     if(stop) lines+=`<div>${tr(mins<=0?'At {s} now':'At {s} in {m} min ({t})',{s:esc(stop),m:mins,t:fmt(leg.eta)})}</div>`; }
+  else if(b.rel.wait) lines+=`<div>${tr('Waiting at the terminal to start its trip')}</div>`;
   else if(b.st) lines+=`<div class="lv${b.st==='late'?' late':b.st==='early'?' early':''}"><i></i>${tr(b.st==='late'?'Running late':b.st==='early'?'Running early':'on time')}</div>`;
   if(b.dest) lines+=`<small>${tr('Next timing point: {p}',{p:esc(b.dest.replace(/\b\w/g,c=>c).toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase()))})}${b.dtime?' · '+esc(b.dtime):''}</small>`;
   lines+=`<small>${tr('Bus {v} · GPS at {t}',{v:esc(b.id),t:esc(b.dthr||'?')})}</small>`;

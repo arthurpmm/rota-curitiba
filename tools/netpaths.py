@@ -30,7 +30,7 @@ CLASS = {"motorway": 1, "trunk": 1, "primary": 1, "secondary": 1, "tertiary": 1,
          "motorway_link": 1, "trunk_link": 1, "primary_link": 1, "secondary_link": 1, "tertiary_link": 1, "living_street": 2.5}
 nid = {}; NX = []; NY = []
 def node(lat, lon):
-    k = (round(lat * 1e7), round(lon * 1e7))
+    k = (round(lat * 1e6), round(lon * 1e6))   # 6 decimals (~10 cm): OSM extracts mix 6- and 7-decimal coordinates for the same junction
     i = nid.get(k)
     if i is None:
         i = nid[k] = len(NX); NX.append((lon - LON0) * KX); NY.append((lat - LAT0) * KY)
