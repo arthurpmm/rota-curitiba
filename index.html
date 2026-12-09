@@ -286,7 +286,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.17";
+const APP_VERSION="2026-12-09.18";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -1676,6 +1676,11 @@ function liveCands(pi,pos,day,n,col,maxF=Infinity){ const P=D.pats[pi], code=D.r
   const others=live.oth.get(pi)||(live.oth.set(pi,D.pats.map((Q,qi)=>qi).filter(qi=>qi!==pi&&D.pats[qi].route===P.route&&D.pats[qi].head!==P.head)),live.oth.get(pi));
   for(const b of live.buses.values()){ if(b.line!==code||gpsAge(b.dthr,n)>330) continue;
     const whole=projStops(P,b.x,b.y,0,P.stops.length-1); if(!whole||whole.d>130) continue;
+    /* standing at the first stop of this direction: it is about to start it (its sign may still show the trip it just finished),
+       and leaves at its scheduled time */
+    if(whole.f<=0.35&&whole.d<=60&&gpsAge(b.dthr,n)<=330){ let j=-1;
+      for(let k=0;k<T.st.length;k++){ const d0=wrapD(tripTime(P,day,k,0)-n); if(d0>=-90&&d0<=60*60&&(j<0||d0<wrapD(tripTime(P,day,j,0)-n))) j=k; }
+      if(j>=0){ if(col&&!b.rel) b.rel={col,txt:code,mine:false}; out.push({b,eta:n+Math.max(0,wrapD(tripTime(P,day,j,pos)-n)),delay:0,trip:j,parked:true}); continue; } }
     // direction: going backwards along the pattern, or clearly heading to the other direction's stops → not this one
     const hk=b.id+'|'+pi, h=live.hist.get(hk); if(!h||h.x!==b.x||h.y!==b.y) live.hist.set(hk,{f:whole.f,x:b.x,y:b.y,pf:h?(h.x!==b.x||h.y!==b.y?h.f:h.pf):null});
     const pf=live.hist.get(hk).pf; if(pf!=null&&whole.f<pf-0.3) continue;
@@ -1687,9 +1692,6 @@ function liveCands(pi,pos,day,n,col,maxF=Infinity){ const P=D.pats[pi], code=D.r
         if(sd&&whole.d<60&&Math.abs(c)>0.6) dirLearn(pi,sd,c>0?1:-1,b.id);                // learn which way IDA / VOLTA goes on this line
         if(c<-0.3) continue; } }                                                          // driving against this direction
     if(sd&&dirOf_(pi)&&dirOf_(pi)!==sd) continue;                                           // its sign says the other direction (IDA / VOLTA)
-    if(pos<=1&&whole.f>pos+0.05&&whole.f<=pos+0.35&&whole.d<=60){            // waiting at the start of the line: it leaves at its scheduled time
-      let j=-1; for(let k=0;k<T.st.length;k++){ const d=wrapD(tripTime(P,day,k,pos)-n); if(d>=-60&&d<=90*60&&(j<0||d<wrapD(tripTime(P,day,j,pos)-n))) j=k; }
-      if(j>=0){ if(col&&!b.rel) b.rel={col,txt:code,mine:false}; out.push({b,eta:n+Math.max(0,wrapD(tripTime(P,day,j,pos)-n)),delay:0,trip:j,parked:true}); continue; } }
     if(whole.f>pos+0.05){ if(col&&!b.rel&&whole.f<=maxF) b.rel={col,txt:code,mine:false}; continue; }   // already past this stop
     const pr=pos>0?projStops(P,b.x,b.y,0,pos):{f:0,d:whole.d}; if(!pr||pr.d>130) continue;
     if(col&&!b.rel) b.rel={col,txt:code,mine:false};
