@@ -282,7 +282,7 @@ button{ -webkit-tap-highlight-color:transparent }
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.2";
+const APP_VERSION="2026-12-09.3";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -1432,7 +1432,7 @@ function renderResults(){ saveSoon();
   if(!state.itins.length){ b.innerHTML=state.arriveBy!=null?`<div class="msg">${tr('No trip found that arrives by {t} on this day. Try a later arrival time.',{t:fmt(state.arriveBy)})}</div>`:`<div class="msg">${tr('No bus connection found from {t} on this day. Try a later time, or a start or destination closer to a bus stop (within {m} m).',{t:fmt(state.t0),m:ACC?600:MAX_ACCESS})}</div>`; draw(); return; }
   if(state.view==='detail'){ const it=state.itins[state.sel];
     b.innerHTML=`<div class="dtop"><button class="btn ghost mini" id="back">${tr('← All options')}</button></div>
-      <div class="opt sel nohover"><div class="top"><span class="tt">${fmt(it.start)} → ${fmt(it.end)}</span>${it.tag?`<span class="otag">${it.tag}</span>`:''}<span class="lvpill" id="lvp" ${live.ok&&live.key?'':'hidden'}><i></i>${tr('Live')}</span></div><div class="dur" style="margin-top:2px">${itinMeta(it)}</div><div class="chips">${itinChips(it)}</div>${alertHTML(it)}${legsHTML(it)}${it.walkOnly?'':`<div class="fare">${esc(fareNote(it))}</div>`}</div>
+      <div class="opt sel nohover"><div class="top"><span class="tt">${fmt(it.start)} → ${fmt(it.end)}</span>${it.tag?`<span class="otag">${it.tag}</span>`:''}<span class="lvpill" id="lvp" ${liveHas()?'':'hidden'}><i></i>${tr('Live')}</span></div><div class="dur" style="margin-top:2px">${itinMeta(it)}</div><div class="chips">${itinChips(it)}</div>${alertHTML(it)}${legsHTML(it)}${it.walkOnly?'':`<div class="fare">${esc(fareNote(it))}</div>`}</div>
       <div class="foot">${tr(LIVE_URL?'Times are URBS scheduled times; <b>Live</b> lines use the buses’ GPS positions, updated every 15 s. Times between URBS timing points are estimated from distance, and buses can run early or late in traffic.':'Times are URBS scheduled times. Times between URBS timing points are estimated from distance, and buses can run early or late in traffic.')}</div>`;
     if(state.anim==='in'){ b.firstElementChild&&[...b.children].forEach(c=>c.classList.add('slideIn')); state.anim=null; }
     $('back').onclick=()=>{ state.view='list'; state.anim='back'; renderResults(); };
@@ -1569,7 +1569,9 @@ function liveDep(k){ const c=live.legs.get('d'+k); if(!c||!live.ok) return ''; c
   return `<span class="lv${Math.abs(dm)<=1?'':dm>0?' late':' early'}"><i></i>${m<=0?tr('now'):m+' min'}</span><small class="lvd">${delayTxt(dm)}</small>`; }
 function liveDOM(){ const b=$('body'); if(!b) return; b.querySelectorAll('[data-live]').forEach(el=>{ el.innerHTML=live.ok?liveText(+el.dataset.live):''; });
   b.querySelectorAll('[data-dep]').forEach(el=>{ const h=liveDep(+el.dataset.dep); el.innerHTML=h||el.dataset.sched; el.classList.toggle('islive',!!h); });
-  const p=$('lvp'); if(p) p.hidden=!(live.ok&&live.key); }
+  const p=$('lvp'); if(p) p.hidden=!liveHas(); }
+// "Live" only when at least one bus of the trip is actually tracked
+function liveHas(){ if(!live.ok||!live.key) return false; for(const k of live.legs.keys()) if(typeof k==='number') return true; return false; }
 const liveHits=[];
 function drawLive(top){ if(!top) liveHits.length=0; if(!live.key||!live.ok){ if(top) busCardPos(); return; } const now=performance.now();
   ctx.font='700 10px Inter,sans-serif'; ctx.textBaseline='middle';
