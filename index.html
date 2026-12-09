@@ -230,6 +230,10 @@ button{ -webkit-tap-highlight-color:transparent }
 .lv.late{color:#d9822b}.lv.early{color:#2f7fd1}
 .lvpill{display:inline-flex;align-items:center;gap:5px;margin-left:auto;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);padding:2px 8px;border-radius:20px;background:color-mix(in srgb,var(--accent) 13%,transparent)}
 .lvpill[hidden]{display:none}
+/* phone: while typing a search, the panel goes to the top and the suggestions fill the space down to the keyboard */
+@media (max-width:759px){ .panel.searching{ top:max(8px,env(safe-area-inset-top)); bottom:auto!important; height:auto!important; max-height:none!important; border-radius:22px; margin:0 6px; animation:none }
+  .panel.searching .body, .panel.searching .grab{ display:none!important }
+  .panel.searching .sugg{ position:fixed; z-index:40; max-height:none } }
 @keyframes lvp{0%{box-shadow:0 0 0 0 color-mix(in srgb,currentColor 55%,transparent)}100%{box-shadow:0 0 0 7px transparent}}
 .alertBtn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin:10px 0 2px;padding:9px 12px;font-size:13px}
 .alertBox{display:flex;align-items:flex-start;gap:8px;margin:10px 0 2px;padding:10px 10px 10px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--ink);font-size:13px;line-height:1.35}
@@ -286,7 +290,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.18";
+const APP_VERSION="2026-12-09.20";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -1450,8 +1454,13 @@ function setupSearch(which){
     box.style.display='block'; };
   const choose=i=>{ const g=items[i]; if(!g)return; box.style.display='none'; inp.blur();
     if(g.kind==='me'&&!state.me){ pendingMe=which; startGPS(()=>askManualLocation()); return; } setPoint(which,{x:g.x,y:g.y,label:g.label}); if(!(state.from&&state.to)) fitTo([[g.x,g.y]].concat(state.from?[[state.from.x,state.from.y]]:[]).concat(state.to?[[state.to.x,state.to.y]]:[])); };
-  inp.addEventListener('input',show); inp.addEventListener('focus',()=>{inp.select();show();}); inp.addEventListener('click',()=>{ if(box.style.display!=='block') show(); });
-  inp.addEventListener('blur',()=>setTimeout(()=>box.style.display='none',180));
+  const phone=()=>innerWidth<760, P=$('panel');
+  const place=()=>{ if(!phone()||!P.classList.contains('searching')||box.style.display!=='block') return; const r=inp.closest('.field').getBoundingClientRect(), vv=window.visualViewport;
+    const bottom=vv?vv.height+vv.offsetTop:innerHeight, top=r.bottom+6; box.style.left=r.left+'px'; box.style.width=r.width+'px'; box.style.top=top+'px'; box.style.maxHeight=Math.max(120,bottom-top-10)+'px'; };
+  const showP=()=>{ show(); requestAnimationFrame(place); };
+  if(window.visualViewport){ visualViewport.addEventListener('resize',place); visualViewport.addEventListener('scroll',place); }
+  inp.addEventListener('input',showP); inp.addEventListener('focus',()=>{ if(phone()){ P.classList.remove('collapsed'); P.classList.add('searching'); } inp.select(); showP(); }); inp.addEventListener('click',()=>{ if(box.style.display!=='block') showP(); });
+  inp.addEventListener('blur',()=>setTimeout(()=>{ box.style.display='none'; if(!document.activeElement||!document.activeElement.matches('#fromIn,#toIn')){ P.classList.remove('searching'); box.style.cssText=''; draw(); } },180));
   inp.addEventListener('keydown',e=>{ if(e.key==='ArrowDown'){act=Math.min(items.length-1,act+1);} else if(e.key==='ArrowUp'){act=Math.max(0,act-1);} else if(e.key==='Enter'){choose(act<0?0:act);e.preventDefault();return;} else return; [...box.children].forEach((c,i)=>c.classList.toggle('act',i===act)); e.preventDefault(); });
   box.addEventListener('mousedown',e=>{ const d=e.target.closest('[data-i]'); if(d){ e.preventDefault(); choose(+d.dataset.i);} });
 }
@@ -1671,16 +1680,15 @@ function dirOf_(pi){ const P=D.pats[pi];
       P.sent=D.sent[code+'|'+P[1]+'|'+D.stops.n[P.stops[0]]]||D.sentH.get(code+'|'+P[1])||null; if(P.sent==='?') P.sent=null; }   // another variant of the same line and destination
     if(P.sent) return P.sent==='I'?'IDA':'VOLTA'; }   // learned offline from the feed (tools/sentido.py)
   const m=dirVotes.get(pi); if(!m) return null; const a=m.IDA-m.VOLTA; return a>=2?'IDA':a<=-2?'VOLTA':null; }
-function liveCands(pi,pos,day,n,col,maxF=Infinity){ const P=D.pats[pi], code=D.routes[P.route][0], T=P.T[day], out=[];
+function liveCands(pi,pos,day,n,col,maxF=Infinity){ const P=D.pats[pi], code=D.routes[P.route][0], T=P.T[day], out=[], waiting=[];
+  const g0=searchIdx[stopGroup[P.stops[0]]], startsAtTerm=!!(g0&&g0.term);
   if(isMetro(P.route)) return out;        /* URBS's GPS feed has no AMEP buses */
   const others=live.oth.get(pi)||(live.oth.set(pi,D.pats.map((Q,qi)=>qi).filter(qi=>qi!==pi&&D.pats[qi].route===P.route&&D.pats[qi].head!==P.head)),live.oth.get(pi));
   for(const b of live.buses.values()){ if(b.line!==code||gpsAge(b.dthr,n)>330) continue;
     const whole=projStops(P,b.x,b.y,0,P.stops.length-1); if(!whole||whole.d>130) continue;
     /* standing at the first stop of this direction: it is about to start it (its sign may still show the trip it just finished),
        and leaves at its scheduled time */
-    if(whole.f<=0.35&&whole.d<=60&&gpsAge(b.dthr,n)<=330){ let j=-1;
-      for(let k=0;k<T.st.length;k++){ const d0=wrapD(tripTime(P,day,k,0)-n); if(d0>=-90&&d0<=60*60&&(j<0||d0<wrapD(tripTime(P,day,j,0)-n))) j=k; }
-      if(j>=0){ if(col&&!b.rel) b.rel={col,txt:code,mine:false}; out.push({b,eta:n+Math.max(0,wrapD(tripTime(P,day,j,pos)-n)),delay:0,trip:j,parked:true}); continue; } }
+    if(whole.f<=0.35&&whole.d<=60&&gpsAge(b.dthr,n)<=330&&startsAtTerm){ waiting.push(b); continue; }   // only where the direction starts at a terminal (a variant starting mid-route: buses just drive past)   // decided below, once we know which departures the moving buses are running
     // direction: going backwards along the pattern, or clearly heading to the other direction's stops → not this one
     const hk=b.id+'|'+pi, h=live.hist.get(hk); if(!h||h.x!==b.x||h.y!==b.y) live.hist.set(hk,{f:whole.f,x:b.x,y:b.y,pf:h?(h.x!==b.x||h.y!==b.y?h.f:h.pf):null});
     const pf=live.hist.get(hk).pf; if(pf!=null&&whole.f<pf-0.3) continue;
@@ -1696,13 +1704,24 @@ function liveCands(pi,pos,day,n,col,maxF=Infinity){ const P=D.pats[pi], code=D.r
     const pr=pos>0?projStops(P,b.x,b.y,0,pos):{f:0,d:whole.d}; if(!pr||pr.d>130) continue;
     if(col&&!b.rel) b.rel={col,txt:code,mine:false};
     // which scheduled trip is this bus running? the one due here closest to now (URBS status breaks ties)
-    let bj=-1,bc=1e9,bd=0; for(let j=0;j<T.st.length;j++){ const d=wrapD(n-tAt(P,day,j,pr.f)); if(Math.abs(d)>25*60) continue; const c=Math.abs(d)+(b.st==='late'&&d<0?400:0)+(b.st==='early'&&d>0?400:0)+(b.st==='ok'&&Math.abs(d)>240?300:0); if(c<bc){bc=c;bj=j;bd=d;} }
+    const tf=Math.min(n,n-gpsAge(b.dthr,n)+30);   // the position is from the GPS fix (minute precision, usually 1–3 min old), not from now
+    let bj=-1,bc=1e9,bd=0; for(let j=0;j<T.st.length;j++){ const d=wrapD(tf-tAt(P,day,j,pr.f)); if(Math.abs(d)>25*60) continue; const c=Math.abs(d)+(b.st==='late'&&d<0?400:0)+(b.st==='early'&&d>0?400:0)+(b.st==='ok'&&Math.abs(d)>240?300:0); if(c<bc){bc=c;bj=j;bd=d;} }
     if(bj<0) continue;
     if(pr.f<0.05&&bd<0) bd=0;            // parked at the start of the line: waiting to leave on time, not early
     /* early, but a terminal lies between the bus and your stop (or it is at one now): it waits there for its departure time,
        so from that terminal on it runs on schedule */
     if(bd<0) for(let q=Math.max(1,Math.ceil(pr.f-0.3));q<=pos&&q<P.stops.length-1;q++){ const g=searchIdx[stopGroup[P.stops[q]]]; if(g&&g.term){ bd=0; break; } }
-    const eta=tripTime(P,day,bj,pos)+bd; out.push({b,eta:n+Math.max(0,wrapD(eta-n)),delay:bd,trip:bj}); }
+    /* measured against real arrivals (Dec 2026, 143 stops): buses reach the stop 2–3 min before the schedule-based estimate,
+       more the further away they are. Shown a little earlier so you are at the stop in time: 0.8 min + 12% of the time left, ≤ 2 min */
+    const left=Math.max(0,wrapD(tripTime(P,day,bj,pos)+bd-n)), early=Math.min(120,48+0.12*left);
+    out.push({b,eta:n+Math.max(0,left-early),delay:bd,trip:bj}); }
+  /* buses standing at the first stop: each takes the next departure that no moving bus is already running (a departure up to
+     5 min ago that nobody is running: it is running it late and leaves now) */
+  if(waiting.length){ const used=new Set(out.map(c=>c.trip));
+    for(const b of waiting){ let j=-1;
+      for(let k=0;k<T.st.length;k++){ if(used.has(k)) continue; const d0=wrapD(tripTime(P,day,k,0)-n); if(d0>=-5*60&&d0<=60*60&&(j<0||d0<wrapD(tripTime(P,day,j,0)-n))) j=k; }
+      if(j<0) continue; used.add(j); const dep=n+Math.max(0,wrapD(tripTime(P,day,j,0)-n)), late=Math.max(0,n-tripTime(P,day,j,0));
+      if(col&&!b.rel) b.rel={col,txt:code,mine:false}; out.push({b,eta:dep+wrapD(tripTime(P,day,j,pos)-tripTime(P,day,j,0)),delay:late,trip:j,parked:true}); } }
   return out; }
 function liveMatch(){ live.legs.clear(); live.oth=live.oth||new Map(); const c=liveCtx(); live.tgt=c?(c.kind==='itin'?c.it:c.S):null; for(const b of live.buses.values()) b.rel=null; if(!c) return; const n=nowFor(c.kind==='itin'?c.it.start:c.S.t0);
   if(c.kind==='stop'){ c.S.deps.forEach((d,k)=>{ const cs=liveCands(d.pi,d.pos,d.day,n,null); const m=cs.find(x=>x.trip===d.j); if(m){ live.legs.set('d'+k,m); if(!m.b.rel) m.b.rel={col:routeColor(d.P.route),txt:D.routes[d.P.route][0],mine:false}; } }); return; }
