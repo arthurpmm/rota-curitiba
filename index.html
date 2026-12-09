@@ -244,6 +244,7 @@ button{ -webkit-tap-highlight-color:transparent }
 .busCard small{display:block;color:var(--muted);margin-top:3px;font-size:11.5px}
 .busCard .lv{font-size:12.5px}
 .busCard:after{content:'';position:absolute;left:50%;bottom:-6px;width:12px;height:12px;background:inherit;transform:translateX(-50%) rotate(45deg);box-shadow:3px 3px 6px rgba(0,0,0,.12)}
+.busCard.below:after{bottom:auto;top:-6px;box-shadow:-3px -3px 6px rgba(0,0,0,.06)}
 .sugg div{position:relative;padding-left:46px!important}.sugg div .ico{position:absolute;left:12px;top:50%;transform:translateY(-50%);margin:0}
 .ico{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;flex:none;vertical-align:-6px;margin-right:4px;box-shadow:0 0 0 1.5px var(--panel)}
 h3.ph{display:flex;align-items:center;gap:8px}
@@ -285,7 +286,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.9";
+const APP_VERSION="2026-12-09.10";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -1335,9 +1336,10 @@ function flyTo(tx,ty,ts,dur=650){ stopCam(); if(!D||!W){ view.x=tx; view.y=ty; v
 // pan / zoom
 const ptrs=new Map(); let pinch0=null, moved=false, downAt=null;
 let vel=[0,0], lastMove=0;
-cv.addEventListener('pointerdown',e=>{ userMoved=true; stopCam(); vel=[0,0]; cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,[e.clientX,e.clientY]); moved=false; downAt=[e.clientX,e.clientY]; if(ptrs.size===2){ const [a,b]=[...ptrs.values()]; pinch0={d:Math.hypot(a[0]-b[0],a[1]-b[1]),s:view.s}; } });
+let lastPtr='mouse';
+cv.addEventListener('pointerdown',e=>{ lastPtr=e.pointerType; userMoved=true; stopCam(); vel=[0,0]; cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,[e.clientX,e.clientY]); moved=false; downAt=[e.clientX,e.clientY]; if(ptrs.size===2){ const [a,b]=[...ptrs.values()]; pinch0={d:Math.hypot(a[0]-b[0],a[1]-b[1]),s:view.s}; } });
 cv.addEventListener('pointermove',e=>{ if(!ptrs.has(e.pointerId))return; const old=ptrs.get(e.pointerId); const nw=[e.clientX,e.clientY]; ptrs.set(e.pointerId,nw);
-  if(downAt && Math.hypot(nw[0]-downAt[0],nw[1]-downAt[1])>6) moved=true;
+  if(downAt && Math.hypot(nw[0]-downAt[0],nw[1]-downAt[1])>(e.pointerType==='touch'?12:6)) moved=true;   // a finger wobbles a little on a tap
   if(ptrs.size===1){ const dx=nw[0]-old[0], dy=nw[1]-old[1]; view.x-=dx/view.s; view.y+=dy/view.s; const now=performance.now(), dt=Math.max(8,now-lastMove); lastMove=now; vel=[vel[0]*0.4+dx/dt*0.6, vel[1]*0.4+dy/dt*0.6]; draw(); }
   else if(ptrs.size===2 && pinch0){ const [a,b]=[...ptrs.values()]; const d=Math.hypot(a[0]-b[0],a[1]-b[1]); zoomAt((a[0]+b[0])/2,(a[1]+b[1])/2, pinch0.s*d/pinch0.d/view.s); } });
 const up=e=>{ ptrs.delete(e.pointerId); if(ptrs.size<2)pinch0=null;
@@ -1353,7 +1355,11 @@ function tap(px,py){
   if(!D) return;
   const [x,y]=s2w(px,py);
   if(state.picking){ const which=state.picking; setPicking(null); if(which==='me'){ setMeManual(x,y); return; } setPoint(which,{x,y,label:placeLabel(x,y)}); return; }
-  for(const h of liveHits){ if(Math.abs(px-h.px)<=h.w/2+6&&Math.abs(py-h.py)<=h.h/2+6){ openBusCard(h.id); return; } }
+  { const pad=lastPtr==='touch'?14:6; let hit=null, hd=1e9;          // nearest bus under the finger; yours wins a tie
+    for(const h of liveHits){ const inTag=h.tag&&px>=h.tag[0]-pad&&px<=h.tag[2]+pad&&py>=h.tag[1]-pad&&py<=h.tag[3]+pad;
+      if(!inTag&&!(Math.abs(px-h.px)<=h.w/2+pad&&Math.abs(py-h.py)<=h.h/2+pad)) continue;
+      const d=Math.hypot(px-h.px,py-h.py)-(h.tag?12:0); if(d<hd){ hd=d; hit=h; } }
+    if(hit){ openBusCard(hit.id); return; } }
   if(busCardId) closeBusCard();
   // stop hit
   if(view.s>0.9){ for(let k=boxHits.length-1;k>=0;k--){ const b=boxHits[k]; if(px>=b.x0-2&&px<=b.x1+2&&py>=b.y0-2&&py<=b.y1+2){
@@ -1656,8 +1662,17 @@ function liveCands(pi,pos,day,n,col,maxF=Infinity){ const P=D.pats[pi], code=D.r
   return out; }
 function liveMatch(){ live.legs.clear(); live.oth=live.oth||new Map(); const c=liveCtx(); live.tgt=c?(c.kind==='itin'?c.it:c.S):null; for(const b of live.buses.values()) b.rel=null; if(!c) return; const n=nowFor(c.kind==='itin'?c.it.start:c.S.t0);
   if(c.kind==='stop'){ c.S.deps.forEach((d,k)=>{ const cs=liveCands(d.pi,d.pos,d.day,n,null); const m=cs.find(x=>x.trip===d.j); if(m){ live.legs.set('d'+k,m); if(!m.b.rel) m.b.rel={col:routeColor(d.P.route),txt:D.routes[d.P.route][0],mine:false}; } }); return; }
-  c.it.legs.forEach((l,li)=>{ if(l.type!=='ride'||l.cont) return; let best=null;
-    for(const x of liveCands(l.p,l.fromPos,l.day,n,routeColor(D.pats[l.p].route),l.toPos)){ x.mine=x.trip===l.trip; if(!best||(x.mine&&!best.mine)||(x.mine===best.mine&&x.eta<best.eta)) best=x; }
+  /* your bus = the first tracked bus that reaches the stop after you do (buses rarely run exactly the planned trip: a late
+     bus gets matched to the next departure). Not one that comes after the next scheduled departure: that one may simply be
+     untracked, so a later bus would not be "yours". */
+  c.it.legs.forEach((l,li)=>{ if(l.type!=='ride'||l.cont) return; const P=D.pats[l.p];
+    const prev=c.it.legs[li-1], ready=Math.max(n, prev?(prev.type==='ride'?prev.arr:prev.end):c.it.start)-60;
+    const T=P.T[l.day], nextJ=l.trip+1<T.st.length?tripTime(P,l.day,l.trip+1,l.fromPos):l.dep+30*60, latest=Math.max(nextJ,l.dep+5*60)+120;
+    const cs=liveCands(l.p,l.fromPos,l.day,n,routeColor(P.route),l.toPos); let mine=null, best=null;
+    for(const x of cs) x.mine=false;
+    for(const x of cs) if(x.trip===l.trip&&wrapD(x.eta-n)>=-30&&(!mine||Math.abs(wrapD(x.eta-l.dep))<Math.abs(wrapD(mine.eta-l.dep)))) mine=x;   // the planned trip itself, even if early (the card then says so)
+    if(!mine) for(const x of cs) if(wrapD(x.eta-ready)>=0&&wrapD(x.eta-latest)<=0&&(!mine||x.eta<mine.eta)) mine=x;
+    if(mine){ mine.mine=true; best=mine; } else for(const x of cs) if(!best||x.eta<best.eta) best=x;
     if(best){ live.legs.set(li,best); if(best.mine&&best.b.rel) best.b.rel.mine=true; } });
 }
 function liveText(li){ const c=live.legs.get(li); if(!c) return ''; const n=nowFor(c.eta), l=state.itins[state.sel].legs[li];
@@ -1693,7 +1708,10 @@ function drawLive(top){ if(!top) liveHits.length=0; if(!live.key||!live.ok){ if(
       ctx.fillStyle=r.col; ctx.strokeStyle=ring; ctx.lineWidth=2; ctx.lineJoin='round'; ctx.stroke(); ctx.fill(); }
     ctx.shadowColor='rgba(0,0,0,.35)'; ctx.shadowBlur=6; ctx.shadowOffsetY=1; ctx.fillStyle=r.col; ctx.beginPath(); ctx.arc(px,py,R0,0,7); ctx.fill(); ctx.shadowBlur=0; ctx.shadowOffsetY=0;
     ctx.strokeStyle=ring; ctx.lineWidth=2.2; ctx.stroke();
-    ctx.font=`800 ${r.txt.length>3?8.5:r.mine?10.5:9.5}px Inter,sans-serif`; ctx.textAlign='center'; ctx.fillStyle=lum(r.col)>0.62?'#1b1f1d':'#fff'; ctx.fillText(r.txt,px,py+0.5); ctx.textAlign='left'; }
+    ctx.font=`800 ${r.txt.length>3?8.5:r.mine?10.5:9.5}px Inter,sans-serif`; ctx.textAlign='center'; ctx.fillStyle=lum(r.col)>0.62?'#1b1f1d':'#fff'; ctx.fillText(r.txt,px,py+0.5);
+    if(r.mine){ const t=tr('Your bus').toUpperCase(); ctx.font='800 9.5px Inter,sans-serif'; const tw=ctx.measureText(t).width+12, ty=py-R0-15;
+      ctx.fillStyle=MS.ink; rr_(px-tw/2,ty-8,tw,16,8); ctx.fill(); ctx.fillStyle=MS.halo; ctx.fillText(t,px,ty+0.5); liveHits[liveHits.length-1].tag=[px-tw/2,ty-8,px+tw/2,ty+8]; }
+    ctx.textAlign='left'; }
   ctx.textBaseline='alphabetic'; if(top) busCardPos(); }
 
 /* ================= leave alerts =================
@@ -1771,7 +1789,11 @@ function busCardFill(){ const el=$('busCard'); if(!el) return; const b=busCardId
   el.hidden=false; $('bcX').onclick=e=>{ e.stopPropagation(); closeBusCard(); }; }
 function busCardPos(){ const el=$('busCard'); if(!el||el.hidden||!busCardId) return; const b=live.buses.get(busCardId); if(!b){ closeBusCard(); return; }
   const [x,y]=busPos(b,performance.now()); const [px,py]=w2s(x,y); const rc=cv.getBoundingClientRect();
-  el.style.left=Math.max(130,Math.min(innerWidth-130,rc.left+px))+'px'; el.style.top=(rc.top+py)+'px'; }
+  const h=el.offsetHeight||160, wide=innerWidth>=760, sheetTop=wide?innerHeight:Math.min(innerHeight,($('panel')?.getBoundingClientRect().top)||innerHeight);
+  const up=b.rel&&b.rel.mine?44:22;                                  // clear of the "Your bus" tag
+  const by=rc.top+py; let top, below=by-h-up-12<8;                  // no room above the bus: open below it
+  if(below){ top=by+24; if(top+h>sheetTop-6) top=Math.max(8,sheetTop-6-h); } else top=by-h-up;
+  el.style.left=Math.max(130,Math.min(innerWidth-130,rc.left+px))+'px'; el.style.top=Math.max(8,top)+'px'; el.style.transform='translateX(-50%)'; el.classList.toggle('below',below); }
 // show your bus on the map as soon as it is found (once per trip)
 function liveReveal(){ const it=liveItin(); if(!it||live.revealed===it) return; for(const [li,c] of live.legs){ if(!c.mine) continue;
     live.revealed=it; const l=it.legs[li], st=D.pats[l.p].stops[l.fromPos], pts=[[c.b.x-450,c.b.y-450],[c.b.x+450,c.b.y+450],markerPos(st)]; if(state.from) pts.push([state.from.x,state.from.y]);
