@@ -71,6 +71,7 @@ def main():
         r[1] = re.sub(r"/v\. ", "/V. ", r[1])
     json.dump(d, open(out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     run(os.path.join(TOOLS, "snapshapes.py"), os.path.join(tmp, "roads.json"), out)
+    run(os.path.join(TOOLS, "netpaths.py"), os.path.join(tmp, "roads.json"), out)      # street paths + shared chains
     new = json.load(open(out, encoding="utf-8"))
 
     if content(new) == content(current):
