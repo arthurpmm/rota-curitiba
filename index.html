@@ -286,7 +286,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.14";
+const APP_VERSION="2026-12-09.15";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -1681,6 +1681,9 @@ function liveCands(pi,pos,day,n,col,maxF=Infinity){ const P=D.pats[pi], code=D.r
     let bj=-1,bc=1e9,bd=0; for(let j=0;j<T.st.length;j++){ const d=wrapD(n-tAt(P,day,j,pr.f)); if(Math.abs(d)>25*60) continue; const c=Math.abs(d)+(b.st==='late'&&d<0?400:0)+(b.st==='early'&&d>0?400:0)+(b.st==='ok'&&Math.abs(d)>240?300:0); if(c<bc){bc=c;bj=j;bd=d;} }
     if(bj<0) continue;
     if(pr.f<0.05&&bd<0) bd=0;            // parked at the start of the line: waiting to leave on time, not early
+    /* early, but a terminal lies between the bus and your stop (or it is at one now): it waits there for its departure time,
+       so from that terminal on it runs on schedule */
+    if(bd<0) for(let q=Math.max(1,Math.ceil(pr.f-0.3));q<=pos&&q<P.stops.length-1;q++){ const g=searchIdx[stopGroup[P.stops[q]]]; if(g&&g.term){ bd=0; break; } }
     const eta=tripTime(P,day,bj,pos)+bd; out.push({b,eta:n+Math.max(0,wrapD(eta-n)),delay:bd,trip:bj}); }
   /* boarding where the line starts: your bus is usually still coming in the other direction, finishing its last trip — show those too */
   if(col&&pos<=1){ const s0=P.stops[0];
