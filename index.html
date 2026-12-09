@@ -290,7 +290,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.21";
+const APP_VERSION="2026-12-09.23";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -370,25 +370,32 @@ function geocodeStreet(st,num){ // -> {x,y,approx,label}
   }
   const pts=L.length?L:st.pts; const m=pts[pts.length>>1]; return {x:m.x,y:m.y,approx:true};
 }
+/* where "nearer" is measured from: you, else the part of the map you moved to, else the city centre */
+const searchRef=()=>state.me||(userMoved?{x:view.x,y:view.y}:{x:0,y:0});
+/* street names written either way: "Rua XV de Novembro" / "Rua Quinze de Novembro", "7 de Setembro" / "Sete de Setembro" */
+const WSYN={xv:'quinze',quinze:'xv','7':'sete',sete:'7','13':'treze',treze:'13','24':'vinte',vinte:'24','1':'primeiro',primeiro:'1','9':'nove',nove:'9','21':'vinte'};
+const wAlt=w=>WSYN[w]?[w,WSYN[w]]:[w];
+const STYPE=new Set(['rua','r','avenida','av','alameda','al','travessa','tv','praca','rodovia','rod','estrada','largo']);
 function addrSearch(q){
   const out=[]; if(!addrIdx) return out;
   const m=q.match(/^(.*?)[,\s]+(?:n[ºo°.]?\s*)?(\d{1,5})\b\s*(?:[-,]?\s*(\D.*))?$/i);   // "…, 300 - Centro" or "…, 300 São José dos Pinhais"
   const streetQ=(m?m[1]:q).trim(), num=m?+m[2]:null, extra=m&&m[3]?norm(m[3]):'';
   const qk=normKey(streetQ,true).split(' ').filter(Boolean);
-  const ref=state.me||{x:view.x,y:view.y};
+  const ref=searchRef();
   if(qk.length && streetQ.length>=3){
     for(const st of addrIdx.streets){ const k=st.k;
       /* every word must be in the street name, except words naming its city or neighbourhood ("Rua XV de Novembro Colombo") */
-      let inName=0, inPlace=0; for(const w of qk){ if(k.some(x=>x.startsWith(w))) inName++; else if(w.length>=3&&(st.bn||(st.bn=norm(st.bairro||''))).includes(w)) inPlace++; else { inName=-1; break; } }
-      if(inName<=0) continue;
+      let inName=0, inPlace=0; for(const w of qk){ const al=wAlt(w); if(k.some(x=>al.some(a=>x.startsWith(a)))){ if(!STYPE.has(w)) inName++; } else if(w.length>=3&&(st.bn||(st.bn=norm(st.bairro||''))).includes(w)) inPlace++; else { inName=-1; break; } }
+      if(inName<=0) continue;                      // at least one real word of the name, not just "rua" / "avenida"
       let sc=0; if(k[0]===qk[0]) sc-=1; if(inPlace) sc-=2; if(extra && (st.bn||(st.bn=norm(st.bairro||''))).includes(extra)) sc-=2; sc+=k.length*0.05;
-      const p0=st.pts[st.pts.length>>1]; if(p0) sc+=Math.min(Math.hypot(p0.x-ref.x,p0.y-ref.y),30000)/150000;   /* same name in several cities: the nearer first */
+      const p0=st.pts[st.pts.length>>1]; if(p0) sc+=Math.min(Math.hypot(p0.x-ref.x,p0.y-ref.y),30000)/60000;   /* same name in several cities: the nearer first */
+      sc-=0.25*Math.min(1,st.nums.length/40);                                                                     // and the main street over a small one
       out.push({sc, kind:'addr', st, num}); }
   }
   out.sort((a,b)=>a.sc-b.sc);
   const qn=norm(q.trim()); const ws=qn.split(/\s+/);
   const res=out.slice(0,8).map(o=>{ const g=geocodeStreet(o.st,o.num); const label=o.st.name+(o.num!=null?', '+o.num:'');
-    return {label, sub:(o.st.bairro?o.st.bairro+' · ':'')+(o.num!=null?(g.far?tr('number not found, showing near nº {n}',{n:g.near}):(g.approx?tr('position estimated'):tr('exact address'))):tr('street')), x:g.x,y:g.y, kind:'addr', sc:o.num!=null?-3:0.5}; });
+    return {label, sub:(o.st.bairro?o.st.bairro+' · ':'')+(o.num!=null?(g.far?tr('number not found, showing near nº {n}',{n:g.near}):(g.approx?tr('position estimated'):tr('exact address'))):tr('street')), x:g.x,y:g.y, kind:'addr', sc:o.num!=null?-3:Math.min(0.5,o.sc+0.4)}; });   // keeps the street order (closest of same-named streets first)
   if(!m && qn.length>=3){
     for(const b of addrIdx.bairros) if(ws.every(w=>b.n.includes(w))) res.push({label:b.name,sub:tr('Neighbourhood'),x:b.x,y:b.y,kind:'bairro',sc:b.n.startsWith(qn)?-2.5:0.2});
     const pr=[];
@@ -1445,9 +1452,9 @@ function setupSearch(which){
   const meItem=()=>({label:'My location',sub:state.me?(state.me.src==='gps'?tr('From your device'):tr('Set on this device · tap ◎ on the map to change')):tr('Tap the map once to set where you are'),x:state.me?state.me.x:0,y:state.me?state.me.y:0,kind:'me',sc:-99});
   const show=()=>{ const raw=inp.value.trim(); const q=norm(raw);
     if(q.length<2||!searchIdx){ if(!searchIdx||(q&&!'my location minha localizacao'.includes(q))){box.style.display='none';return;} items=[meItem()]; act=-1; box.innerHTML=`<div data-i="0">${iconSVG('me')} ${tr('My location')}<small>${esc(items[0].sub)}</small></div>`; box.style.display='block'; return; }
-    const words=q.split(/\s+/); const hasNum=/\d/.test(q);
-    const stops=searchIdx.filter(g=>words.every(w=>g.n.includes(w))).map(g=>({label:g.name,sub:g.routes.slice(0,3).map(r=>D.routes[r][0]+' '+D.routes[r][1]).join(' · ')+(g.routes.length>3?' · '+tr(g.routes.length>4?'+{n} more lines':'+{n} more line',{n:g.routes.length-3}):''),x:g.x,y:g.y,kind:'stop',
-      sc:(g.n.startsWith(q)?-0.5:0.4)+(g.term?-2.4:0)+(g.tube?-0.6:0)-Math.min(g.routes.length,10)*0.02+(hasNum&&!/\d/.test(g.n)?1:0)}));
+    const words=q.split(/\s+/); const hasNum=/\d/.test(q); const ref0=searchRef();
+    const stops=searchIdx.filter(g=>words.every(w=>wAlt(w).some(a=>g.n.includes(a)))).map(g=>({label:g.name,sub:g.routes.slice(0,3).map(r=>D.routes[r][0]+' '+D.routes[r][1]).join(' · ')+(g.routes.length>3?' · '+tr(g.routes.length>4?'+{n} more lines':'+{n} more line',{n:g.routes.length-3}):''),x:g.x,y:g.y,kind:'stop',
+      sc:(g.n.startsWith(q)?-0.5:0.4)+(g.term?-2.4:0)+(g.tube?-0.6:0)-Math.min(g.routes.length,10)*0.02+(hasNum&&!/\d/.test(g.n)?1:0)+Math.min(Math.hypot(g.x-ref0.x,g.y-ref0.y),30000)/60000}));   // nearer first when names are alike
     items=addrSearch(raw).concat(stops).sort((a,b)=>a.sc-b.sc).slice(0,25); if('my location minha localizacao'.includes(q)||q.startsWith('my loc')) items.unshift(meItem());
     const ic={stop:iconSVG('stop'),addr:iconSVG('pin'),bairro:iconSVG('home'),poi:iconSVG('pin'),me:iconSVG('me')};
     act=-1; box.innerHTML=items.length?items.map((g,i)=>`<div data-i="${i}">${(g.icon||ic[g.kind])} ${esc(dl(g.label))}<small>${esc(g.sub)}</small></div>`).join(''):`<div style="cursor:default;color:var(--muted)">${tr('Nothing found. Check the spelling, or tap Map.')}</div>`;
@@ -1456,11 +1463,18 @@ function setupSearch(which){
     if(g.kind==='me'&&!state.me){ pendingMe=which; startGPS(()=>askManualLocation()); return; } setPoint(which,{x:g.x,y:g.y,label:g.label}); if(!(state.from&&state.to)) fitTo([[g.x,g.y]].concat(state.from?[[state.from.x,state.from.y]]:[]).concat(state.to?[[state.to.x,state.to.y]]:[])); };
   const phone=()=>innerWidth<760, P=$('panel');
   const place=()=>{ if(!phone()||!P.classList.contains('searching')||box.style.display!=='block') return; const r=inp.closest('.field').getBoundingClientRect(), vv=window.visualViewport;
-    const bottom=vv?vv.height+vv.offsetTop:innerHeight, top=r.bottom+6; box.style.left=r.left+'px'; box.style.width=r.width+'px'; box.style.top=top+'px'; box.style.maxHeight=Math.max(120,bottom-top-10)+'px'; };
+    const bottom=vv?vv.height+vv.offsetTop:innerHeight, top=r.bottom+6; box.style.left=r.left+'px'; box.style.width=r.width+'px'; box.style.top=top+'px'; box.style.maxHeight=Math.max(120,bottom-top-10)+'px';
+    const q=box.getBoundingClientRect(); if(Math.abs(q.left-r.left)>0.5||Math.abs(q.top-top)>0.5){ box.style.left=(2*r.left-q.left)+'px'; box.style.top=(2*top-q.top)+'px'; } };   // the panel may be the reference for 'fixed' (backdrop blur): correct by what we measure
   const showP=()=>{ show(); requestAnimationFrame(place); };
+  /* move the panel smoothly: measure, switch, then animate from the old position (FLIP) */
+  const slide=fn=>{ P.style.animation="none";   // the opening slide-in must not restart when the class changes
+    const r0=P.getBoundingClientRect(); fn(); const r1=P.getBoundingClientRect(), dy=r0.top-r1.top;
+    if(Math.abs(dy)<2||matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+    box.style.opacity='0'; const a=P.animate([{transform:`translateY(${dy}px)`},{transform:'translateY(0)'}],{duration:320,easing:'cubic-bezier(.2,.8,.2,1)'});
+    a.finished.then(()=>{ place(); box.style.opacity=''; }).catch(()=>{ box.style.opacity=''; }); return a; };
   if(window.visualViewport){ visualViewport.addEventListener('resize',place); visualViewport.addEventListener('scroll',place); }
-  inp.addEventListener('input',showP); inp.addEventListener('focus',()=>{ if(phone()){ P.classList.remove('collapsed'); P.classList.add('searching'); } inp.select(); showP(); }); inp.addEventListener('click',()=>{ if(box.style.display!=='block') showP(); });
-  inp.addEventListener('blur',()=>setTimeout(()=>{ box.style.display='none'; if(!document.activeElement||!document.activeElement.matches('#fromIn,#toIn')){ P.classList.remove('searching'); box.style.cssText=''; draw(); } },180));
+  inp.addEventListener('input',showP); inp.addEventListener('focus',()=>{ if(phone()&&!P.classList.contains('searching')) slide(()=>{ P.classList.remove('collapsed'); P.classList.add('searching'); }); inp.select(); showP(); }); inp.addEventListener('click',()=>{ if(box.style.display!=='block') showP(); });
+  inp.addEventListener('blur',()=>setTimeout(()=>{ box.style.display='none'; if(!document.activeElement||!document.activeElement.matches('#fromIn,#toIn')){ if(P.classList.contains('searching')) slide(()=>P.classList.remove('searching')); box.style.cssText=''; draw(); } },180));
   inp.addEventListener('keydown',e=>{ if(e.key==='ArrowDown'){act=Math.min(items.length-1,act+1);} else if(e.key==='ArrowUp'){act=Math.max(0,act-1);} else if(e.key==='Enter'){choose(act<0?0:act);e.preventDefault();return;} else return; [...box.children].forEach((c,i)=>c.classList.toggle('act',i===act)); e.preventDefault(); });
   box.addEventListener('mousedown',e=>{ const d=e.target.closest('[data-i]'); if(d){ e.preventDefault(); choose(+d.dataset.i);} });
 }
