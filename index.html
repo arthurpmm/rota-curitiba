@@ -228,9 +228,10 @@ button{ -webkit-tap-highlight-color:transparent }
 .lv{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--accent);font-size:12px}
 .lv i,.lvpill i{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none;animation:lvp 1.6s ease-out infinite}
 .lv.late{color:#d9822b}.lv.early{color:#2f7fd1}
-.tlv{display:block;color:var(--accent)}
+.tlv{display:inline-block;color:var(--accent);background:color-mix(in srgb,var(--accent) 15%,transparent);border-radius:6px;padding:0 3px;margin-left:-3px;animation:lvp 1.6s ease-out infinite}
+.tsc em{display:block;font-style:normal;font-size:8.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;margin-top:2px;opacity:.85}
 .tsc{display:block;font-size:10.5px;font-weight:500;color:var(--muted);line-height:1.2}
-.tt .tlv{display:inline}.tt .tsc{display:none}
+.tt .tlv{display:inline;background:none;padding:0;margin:0;animation:none}.tt .tsc{display:none}
 .lvpill{display:inline-flex;align-items:center;gap:5px;margin-left:auto;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);padding:2px 8px;border-radius:20px;background:color-mix(in srgb,var(--accent) 13%,transparent)}
 .lvpill[hidden]{display:none}
 /* phone: while typing a search, the panel goes to the top and the suggestions fill the space down to the keyboard */
@@ -293,7 +294,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.33";
+const APP_VERSION="2026-12-09.34";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -338,7 +339,7 @@ const PT={
  ' · the transfer is outside a terminal, so it costs a new fare unless it is an URBS temporal-integration point (URBS card only)':' · a baldeação é fora de terminal: paga nova tarifa, a menos que seja um ponto de integração temporal da URBS (só com cartão URBS)',
  ' · transfers are outside a terminal, so each costs a new fare unless it is an URBS temporal-integration point (URBS card only)':' · as baldeações são fora de terminal: cada uma paga nova tarifa, a menos que seja um ponto de integração temporal da URBS (só com cartão URBS)',
  'Restaurant':'Restaurante','Fast food':'Lanchonete','Café':'Café','Bar':'Bar','Bakery':'Padaria','Supermarket':'Supermercado','Market':'Mercado','Shopping mall':'Shopping','Shop':'Loja','Pharmacy':'Farmácia','Hospital':'Hospital','Clinic':'Clínica','School':'Escola','University':'Universidade','Bank':'Banco','Gas station':'Posto de gasolina','Place of worship':'Templo / igreja','Library':'Biblioteca','Culture':'Cultura','Museum':'Museu','Sight':'Ponto turístico','Hotel':'Hotel','Park':'Parque','Sports':'Esportes','Gym':'Academia','Public service':'Serviço público','Bikes':'Bicicletas','Pets':'Pets','Beauty':'Beleza','Cars':'Carros','Office':'Escritório','Service':'Serviço','Place':'Lugar',
- 'At {s} now':'Em {s} agora','At {s} in {m} min ({t})':'Em {s} em {m} min ({t})','Running late':'Atrasado','Running early':'Adiantado','Next timing point: {p}':'Próximo ponto de controle: {p}','Bus {v} · GPS at {t}':'Ônibus {v} · GPS às {t}','Your bus':'Seu ônibus','Scheduled {t}':'Previsto no horário: {t}','no signal for {m} min':'sem sinal há {m} min','Waiting at the terminal to start its trip':'Aguardando no terminal para começar a viagem',
+ 'At {s} now':'Em {s} agora','At {s} in {m} min ({t})':'Em {s} em {m} min ({t})','Running late':'Atrasado','Running early':'Adiantado','Next timing point: {p}':'Próximo ponto de controle: {p}','Bus {v} · GPS at {t}':'Ônibus {v} · GPS às {t}','Your bus':'Seu ônibus','sched.':'tabela','Scheduled {t}':'Previsto no horário: {t}','no signal for {m} min':'sem sinal há {m} min','Waiting at the terminal to start its trip':'Aguardando no terminal para começar a viagem',
  'Remind me when to leave':'Avisar a hora de sair','Leave now':'Sair agora','Leave at <b>{t}</b> · in {m} min':'Saia às <b>{t}</b> · em {m} min','You’ll get a notification, even with the screen locked.':'Você vai receber uma notificação, mesmo com a tela bloqueada.','Keep this page open to be alerted.':'Deixe esta página aberta para ser avisado.','Cancel the alert':'Cancelar o alerta',
  'For an alert with the screen locked, add Rota Curitiba to your Home Screen (Share → Add to Home Screen), open it from there and set the alert again.':'Para receber o alerta com a tela bloqueada, adicione o Rota Curitiba à Tela de Início (Compartilhar → Adicionar à Tela de Início), abra por lá e ative o alerta de novo.',
  'Notifications are off, so keep this page open to be alerted.':'As notificações estão desativadas; deixe esta página aberta para ser avisado.','Couldn’t set up notifications, so keep this page open to be alerted.':'Não foi possível ativar as notificações; deixe esta página aberta para ser avisado.',
@@ -1815,7 +1816,7 @@ function liveTimes(){ const b=$('body'); if(!b) return; const cells=b.querySelec
       else if((k[0]==='d'||k[0]==='m'||k[0]==='a')&&idx===nl) v=sch+shift;
       else if(lastRide&&((k[0]==='w'&&idx>nl)||k==='e'||k==='he')) v=sch+shift; }
     const f=down?fmtDown:fmt;
-    if(v!=null&&f(v)!==fmt(sch)){ const cls=v<sch?'early':'late'; el.innerHTML=`<span class="tlv ${cls}">${f(v)}</span><span class="tsc">${fmt(sch)}</span>`; el.title=tr('Scheduled {t}',{t:fmt(sch)}); }
+    if(v!=null&&f(v)!==fmt(sch)){ const cls=v<sch?'early':'late'; el.innerHTML=`<span class="tlv ${cls}">${f(v)}</span><span class="tsc"><em>${tr('sched.')}</em>${fmt(sch)}</span>`; el.title=tr('Scheduled {t}',{t:fmt(sch)}); }
     else if(el.firstElementChild){ el.textContent=fmt(sch); el.removeAttribute('title'); } } }
 function liveDOM(){ const b=$('body'); if(!b) return; liveTimes(); b.querySelectorAll('[data-live]').forEach(el=>{ el.innerHTML=live.ok?liveText(+el.dataset.live):''; });
   b.querySelectorAll('[data-dep]').forEach(el=>{ const h=liveDep(+el.dataset.dep); el.innerHTML=h||el.dataset.sched; el.classList.toggle('islive',!!h); });
