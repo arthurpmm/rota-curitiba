@@ -97,6 +97,7 @@ def main():
     # typical travel times between stops, from the GPS logs of the last days (tools/hist.py); a failure keeps the old file
     histf = os.path.join(ROOT, "hist.json"); hist_new = False
     try:
+        if os.environ.get("SKIP_HIST"): raise RuntimeError("skipped (SKIP_HIST)")
         logs = []; day = datetime.datetime.strptime(pref, "%Y_%m_%d").date()
         for back in range(0, 24):
             if len(logs) >= 15: break

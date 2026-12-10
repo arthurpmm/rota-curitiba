@@ -27,7 +27,9 @@ SY = [(stops["la"][i] / 1e5 - LAT0) * KY for i in range(NS)]
 
 # ---------------- road graph ----------------
 CLASS = {"motorway": 1, "trunk": 1, "primary": 1, "secondary": 1, "tertiary": 1, "unclassified": 1.1, "residential": 1.15,
-         "motorway_link": 1, "trunk_link": 1, "primary_link": 1, "secondary_link": 1, "tertiary_link": 1, "living_street": 2.5}
+         "motorway_link": 1, "trunk_link": 1, "primary_link": 1, "secondary_link": 1, "tertiary_link": 1, "living_street": 2.5,
+         "busway": 0.95,                              # dedicated bus lanes (canaletas): express lines run on them
+         "service": 2.5, "track": 3}                  # campus and terminal roads some lines use (added around those lines only)
 nid = {}; NX = []; NY = []
 def node(lat, lon):
     k = (round(lat * 1e6), round(lon * 1e6))   # 6 decimals (~10 cm): OSM extracts mix 6- and 7-decimal coordinates for the same junction

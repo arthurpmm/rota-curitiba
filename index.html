@@ -232,7 +232,9 @@ button{ -webkit-tap-highlight-color:transparent }
 .tlv{display:inline-block;color:var(--accent);background:color-mix(in srgb,var(--accent) 15%,transparent);border-radius:6px;padding:0 3px;margin-left:-3px;animation:lvp 1.6s ease-out infinite}
 .tsc em{display:block;font-style:normal;font-size:8.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;margin-top:2px;opacity:.85}
 .tsc{display:block;font-size:10.5px;font-weight:500;color:var(--muted);line-height:1.2}
-.tt .tlv{display:inline;background:none;padding:0;margin:0;animation:none}.tt .tsc{display:none}
+.tt .tlv{display:inline;background:none;padding:0;margin:0;animation:none}
+.nt .tlv{display:inline;padding:0 3px;margin:0}.nt .tsc{display:inline;margin-left:4px}.nt .tsc em{display:inline;margin-right:3px}
+.next .lvrow{margin-top:2px}.tt .tsc{display:none}
 .lvpill{display:inline-flex;align-items:center;gap:5px;margin-left:auto;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);padding:2px 8px;border-radius:20px;background:color-mix(in srgb,var(--accent) 13%,transparent)}
 .lvpill[hidden]{display:none}
 /* phone: while typing a search, the panel goes to the top and the suggestions fill the space down to the keyboard */
@@ -295,7 +297,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.36";
+const APP_VERSION="2026-12-09.37";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -323,8 +325,8 @@ const PT={
  '← All options':'← Todas as opções','{n} option · tap one for details':'{n} opção · toque para ver detalhes','{n} options · tap one for details':'{n} opções · toque em uma para ver detalhes',' arriving by {t}':' chegando até {t}',
  'Bus leaves {s} at {t}':'Ônibus sai de {s} às {t}','Walk the whole way':'A pé o trajeto todo','Details ›':'Detalhes ›','Earlier':'Mais cedo','Later departures':'Mais tarde',
  'direct':'direto','{n} transfer':'{n} baldeação','{n} transfers':'{n} baldeações','{n} min walk':'{n} min a pé',
- 'Times are URBS scheduled times; <b>Live</b> lines use the buses’ GPS positions, updated every 15 s. Times between URBS timing points are estimated from distance, and buses can run early or late in traffic.':'Os horários são os programados pela URBS; as linhas <b>Ao vivo</b> usam a posição GPS dos ônibus, atualizada a cada 15 s. Horários entre os pontos de controle da URBS são estimados pela distância, e os ônibus podem adiantar ou atrasar no trânsito.',
- 'Times are URBS scheduled times. Times between URBS timing points are estimated from distance, and buses can run early or late in traffic.':'Os horários são os programados pela URBS. Horários entre os pontos de controle da URBS são estimados pela distância, e os ônibus podem adiantar ou atrasar no trânsito.',
+ 'Times are URBS scheduled times; <b>Live</b> lines use the buses’ GPS positions, updated every 15 s or less. Departures are URBS’s timetable; times at the following stops come from how long the buses actually took on recent days at that hour. Buses can still run early or late in traffic.':'Os horários são os programados pela URBS; as linhas <b>Ao vivo</b> usam a posição GPS dos ônibus, atualizada a cada 15 s ou menos. As partidas seguem a tabela da URBS; os horários nos pontos seguintes vêm do tempo que os ônibus realmente levaram nos últimos dias, nesse horário. Os ônibus ainda podem adiantar ou atrasar no trânsito.',
+ 'Times are URBS scheduled times. Departures are URBS’s timetable; times at the following stops come from how long the buses actually took on recent days at that hour. Buses can still run early or late in traffic.':'Os horários são os programados pela URBS. As partidas seguem a tabela da URBS; os horários nos pontos seguintes vêm do tempo que os ônibus realmente levaram nos últimos dias, nesse horário. Os ônibus ainda podem adiantar ou atrasar no trânsito.',
  'Change platform':'Trocar de plataforma','Walk':'Caminhe','Inside {s}, ':'Dentro do {s}, ','Walk ':'Caminhe ',' (~{m} m) to {s}':' (~{m} m) até {s}',
  'Electric ramp on this line':'Rampa elétrica nesta linha','Wheelchair lift on this line':'Elevador para cadeira de rodas nesta linha','Lift or electric ramp on this line':'Elevador ou rampa elétrica nesta linha',
  'Wait {n} min':'Espera de {n} min',' · next buses {x}':' · próximos {x}','Next buses {x}':'Próximos ônibus {x}','{n} stop · {m} min':'{n} ponto · {m} min','{n} stops · {m} min':'{n} pontos · {m} min','Get off at {s}':'Desça em {s}',
@@ -457,8 +459,10 @@ function walkSec(d){ return Math.round(walkSec0(d)*WF()); }            // straig
 function streetSec(m){ return Math.round(streetSec0(m)*WF()); }   // street distance + ~15 s per 250 m for crossings and lights
 
 async function loadData(){
+  const hq = fetch('hist.json?v='+APP_VERSION).then(r=>r.ok?r.json():null).catch(()=>null);   // measured travel times, see histTravel
   const r = await fetch('data.json?v='+APP_VERSION); if(!r.ok) throw new Error('data.json '+r.status);
   D = await r.json();
+  try{ const h=await hq; if(h) HIST=h; }catch(e){}
   const st=D.stops; N=st.n.length;
   SNAME=st.n; SLAT=new Float64Array(N); SLON=new Float64Array(N); SX=new Float32Array(N); SY=new Float32Array(N);
   for(let i=0;i<N;i++){ SLAT[i]=st.la[i]/1e5; SLON[i]=st.lo[i]/1e5; SX[i]=(SLON[i]-LON0)*KX; SY[i]=(SLAT[i]-LAT0)*KY; }
@@ -472,9 +476,15 @@ async function loadData(){
     for(let pos=0,k=0;pos<L;pos++){ while(k<A-2 && pos>anc[k+1]) k++; seg[pos]=k; const d0=cum[anc[k]], d1=cum[anc[k+1]]; fr[pos]=d1>d0? Math.min(1,Math.max(0,(cum[pos]-d0)/(d1-d0))) : (pos>=anc[k+1]?1:0); }
     P.minOff=new Int32Array(L).fill(1e9); P.maxOff=new Int32Array(L);
     P.T={};
-    for(const k of ['u','s','d']){ const a=tt[k]||[]; const n=a.length/A; const st=new Int32Array(n), tm=new Int32Array(n*L);
-      for(let i=0;i<n;i++){ const b=i*A; st[i]=a[b];
-        for(let pos=0;pos<L;pos++){ const g=seg[pos]; const t=Math.round(a[b+g]+(a[b+g+1]-a[b+g])*fr[pos]); tm[i*L+pos]=t; const off=t-a[b]; if(off<P.minOff[pos])P.minOff[pos]=off; if(off>P.maxOff[pos])P.maxOff[pos]=off; } }
+    /* times at the stops: from the trip's departure, how long buses actually took to each stop on recent days at that hour
+       (tools/hist.py). Checked on days not used to build them: 76% within 2 min of the real time, against 54% when URBS's
+       timing-point times are spread by distance, which is what lines without measurements still use. */
+    const H=HIST&&HIST[D.routes[P[0]][0]+'|'+P[1]+'|'+st.n[P[2][0]]+'|'+L]; const hOK=H&&H.b&&H.b.length===L-1;
+    for(const k of ['u','s','d']){ const a=tt[k]||[]; const n=a.length/A; const st=new Int32Array(n), tm=new Int32Array(n*L); const offs=[];
+      const offAt=hr=>{ if(offs[hr]) return offs[hr]; const rows=H[k]||H.u||[]; let row=null, bd=99; for(const r of rows){ const d=Math.min(Math.abs(r[0]-hr),24-Math.abs(r[0]-hr)); if(d<bd){ bd=d; row=r; } } if(bd>2) row=null;
+        const o=new Int32Array(L), CH=HIST.ch||6; let t=0; for(let pos=1;pos<L;pos++){ const f=row&&row[1+Math.floor((pos-1)/CH)]?row[1+Math.floor((pos-1)/CH)]/100:1; t+=H.b[pos-1]*f; o[pos]=Math.round(t); } return offs[hr]=o; };
+      for(let i=0;i<n;i++){ const b=i*A; st[i]=a[b]; const o=hOK?offAt(Math.floor(a[b]/3600)%24):null;
+        for(let pos=0;pos<L;pos++){ const g=seg[pos]; const t=o?a[b]+o[pos]:Math.round(a[b+g]+(a[b+g+1]-a[b+g])*fr[pos]); tm[i*L+pos]=t; const off=t-a[b]; if(off<P.minOff[pos])P.minOff[pos]=off; if(off>P.maxOff[pos])P.maxOff[pos]=off; } }
       P.T[k]={st,tm,L}; }
   });
   // destinations: loops get "Circular via …", destinations that just repeat the line name get the real final stop
@@ -1594,7 +1604,7 @@ function renderResults(){ saveSoon();
   if(state.view==='detail'){ const it=state.itins[state.sel];
     b.innerHTML=`<div class="dtop"><button class="btn ghost mini" id="back">${tr('← All options')}</button></div>
       <div class="opt sel nohover"><div class="top"><span class="tt"><span data-lt="hs" data-s="${it.start}">${fmt(it.start)}</span> → <span data-lt="he" data-s="${it.end}">${fmt(it.end)}</span></span>${it.tag?`<span class="otag">${it.tag}</span>`:''}<span class="lvpill" id="lvp" ${liveHas()?'':'hidden'}><i></i>${tr('Live')}</span></div><div class="dur" style="margin-top:2px">${itinMeta(it)}</div><div class="chips">${itinChips(it)}</div>${alertHTML(it)}${legsHTML(it)}${it.walkOnly?'':`<div class="fare">${mono('card',15)+' '+esc(fareNote(it))}</div>`}</div>
-      <div class="foot">${tr(LIVE_URL?'Times are URBS scheduled times; <b>Live</b> lines use the buses’ GPS positions, updated every 15 s. Times between URBS timing points are estimated from distance, and buses can run early or late in traffic.':'Times are URBS scheduled times. Times between URBS timing points are estimated from distance, and buses can run early or late in traffic.')}</div>`;
+      <div class="foot">${tr(LIVE_URL?'Times are URBS scheduled times; <b>Live</b> lines use the buses’ GPS positions, updated every 15 s or less. Departures are URBS’s timetable; times at the following stops come from how long the buses actually took on recent days at that hour. Buses can still run early or late in traffic.':'Times are URBS scheduled times. Departures are URBS’s timetable; times at the following stops come from how long the buses actually took on recent days at that hour. Buses can still run early or late in traffic.')}</div>`;
     if(state.anim==='in'){ b.firstElementChild&&[...b.children].forEach(c=>c.classList.add('slideIn')); state.anim=null; }
     $('back').onclick=()=>{ state.view='list'; state.anim='back'; renderResults(); };
     if($('alertBtn')) $('alertBtn').onclick=()=>setAlert(it); alertBoxFill(); liveDOM();
@@ -1604,17 +1614,19 @@ function renderResults(){ saveSoon();
   const prefBar=`<div class="prefs">${PREFS.map(([k,l])=>`<button class="pchip ${k===PREF?'on':''}" data-p="${k}">${l}</button>`).join('')}<button class="pchip acc ${ACC?'on':''}" id="accChip" title="${tr('Wheelchair or reduced mobility: slower walking, more time to transfer, shorter walks')}">♿ ${tr('Accessible')}</button></div>`;
   b.innerHTML=prefBar+`<div class="lhint">${tr(state.itins.length>1?'{n} options · tap one for details':'{n} option · tap one for details',{n:state.itins.length}).replace(' · ',(state.arriveBy!=null?tr(' arriving by {t}',{t:fmt(state.arriveBy)}):'')+' · ')}</div>`+state.itins.map((it,i)=>{
     const firstRide=it.legs.find(l=>l.type==='ride');
-    return `<div class="opt ${i===state.sel?'sel':''}" data-i="${i}" style="--i:${i}"><div class="top"><span class="tt">${fmt(it.start)} → ${fmt(it.end)}</span>${it.tag?`<span class="otag">${it.tag}</span>`:''}</div>
+    const fi=firstRide?it.legs.indexOf(firstRide):-1;
+    return `<div class="opt ${i===state.sel?'sel':''}" data-i="${i}" style="--i:${i}"><div class="top"><span class="tt"><span data-lt="hs" data-it="${i}" data-s="${it.start}">${fmt(it.start)}</span> → <span data-lt="he" data-it="${i}" data-s="${it.end}">${fmt(it.end)}</span></span>${it.tag?`<span class="otag">${it.tag}</span>`:''}</div>
       <div class="dur" style="margin-top:2px">${itinMeta(it)}</div>
-      <div class="chips">${itinChips(it)}</div>${firstRide?`<div class="next">${tr('Bus leaves {s} at {t}',{s:esc(SNAME[D.pats[firstRide.p].stops[firstRide.fromPos]]),t:fmt(firstRide.dep)})}</div>`:`<div class="next">${tr('Walk the whole way')}</div>`}
+      <div class="chips">${itinChips(it)}</div>${firstRide?`<div class="next">${tr('Bus leaves {s} at {t}',{s:esc(SNAME[D.pats[firstRide.p].stops[firstRide.fromPos]]),t:`<span class="nt" data-lt="d${fi}" data-it="${i}" data-s="${firstRide.dep}">${fmt(firstRide.dep)}</span>`})}<small class="lvrow" data-live="${fi}" data-it="${i}"></small></div>`:`<div class="next">${tr('Walk the whole way')}</div>`}
       <div class="go">${tr('Details ›')}</div></div>`;
   }).join('') + `<div class="more"><button class="btn ghost" id="earlier">${tr('Earlier')}</button><button class="btn ghost" id="later">${tr('Later departures')}</button></div>`;
   b.querySelectorAll('.opt').forEach(el=>{
     el.onclick=()=>{ state.sel=+el.dataset.i; state.view='detail'; state.anim='in'; state.openLegs=new Set(); renderResults(); $('body').scrollTop=0; fitItin(); };
-    el.onmouseenter=()=>{ if(state.view!=='list')return; state.sel=+el.dataset.i; b.querySelectorAll('.opt').forEach(o=>o.classList.toggle('sel',o===el)); draw(); };
+    el.onmouseenter=()=>{ if(state.view!=='list')return; state.sel=+el.dataset.i; b.querySelectorAll('.opt').forEach(o=>o.classList.toggle('sel',o===el)); liveSync(); liveDOM(); draw(); };
   });
   $('accChip').onclick=()=>{ ACC=!ACC; try{ localStorage.setItem('rc-acc',ACC?'1':'0'); }catch(e){} plan(state.arriveBy!=null?null:state.t0); };
   b.querySelectorAll('.pchip[data-p]').forEach(c=>c.onclick=()=>{ PREF=c.dataset.p; try{ localStorage.setItem('rc-pref',PREF); }catch(e){} plan(state.arriveBy!=null?null:state.t0); });
+  liveDOM();
   if(state.anim==='back'){ [...b.children].forEach(c=>c.classList.add('slideBack')); b.querySelectorAll('.opt').forEach(o=>o.style.animation='none'); state.anim=null; }
   $('later').onclick=()=>{ const f=state.itins.filter(it=>!it.walkOnly).sort((a,b)=>a.start-b.start)[0]; plan(f? f.start+60 : state.t0+600); };
   $('earlier').onclick=()=>{ plan(Math.max(0,state.t0-30*60)); };
@@ -1807,7 +1819,7 @@ function liveDep(k){ const c=live.legs.get('d'+k); if(!c||!live.ok) return ''; c
    scheduled one under it). An early bus also moves the time to leave earlier; a late one does not (if it makes up time you would miss it). The
    times after it follow it as long as no later transfer is involved. */
 function liveTimes(){ const b=$('body'); if(!b) return; const cells=b.querySelectorAll('[data-lt]'); if(!cells.length) return;
-  const it=state.view==='detail'?state.itins[state.sel]:null; let shift=null, nl=-1, first=false, lastRide=false;
+  const it=state.itins[state.sel]; let shift=null, nl=-1, first=false, lastRide=false;
   if(it&&live.ok&&liveItin()===it){ const n=nowFor(it.start);
     it.legs.forEach((l,i)=>{ if(nl<0&&l.type==='ride'&&!l.cont&&wrapD(l.arr-n)>0) nl=i; });
     const c=nl>=0&&live.legs.get(nl);
@@ -1815,7 +1827,7 @@ function liveTimes(){ const b=$('body'); if(!b) return; const cells=b.querySelec
       lastRide=!it.legs.slice(nl+1).some(l=>l.type==='ride'&&!l.cont); } }
   const prevRide=nl<0?-1:it.legs.slice(0,nl).map(l=>l.type==='ride').lastIndexOf(true);
   for(const el of cells){ const k=el.dataset.lt, sch=+el.dataset.s; let v=null, down=false;
-    if(shift!=null){ const idx=+k.slice(1);
+    if(shift!=null&&(el.dataset.it==null||+el.dataset.it===state.sel)){ const idx=+k.slice(1);
       if(k[0]==='w'&&idx<nl&&idx>prevRide&&shift<0){ v=sch+shift; down=true; }                     // walking to the bus: leave earlier
       else if(k==='hs'&&first&&shift<0){ v=sch+shift; down=true; }
       else if((k[0]==='d'||k[0]==='m'||k[0]==='a')&&idx===nl) v=sch+shift;
@@ -1825,7 +1837,7 @@ function liveTimes(){ const b=$('body'); if(!b) return; const cells=b.querySelec
     else if(el.firstElementChild){ el.textContent=fmt(sch); el.removeAttribute('title'); } } }
 function liveDOM(){ const b=$('body'); if(!b) return; liveTimes();
   const wait=live.key&&!live.warm&&live.fails<3&&!live.legs.size;     // the relay is (re)connecting to URBS: say so instead of nothing
-  b.querySelectorAll('[data-live]').forEach(el=>{ el.innerHTML=(live.ok?liveText(+el.dataset.live):'')||(wait?`<span class="lv wait"><i></i>${tr('Connecting to live buses…')}</span>`:''); });
+  b.querySelectorAll('[data-live]').forEach(el=>{ if(el.dataset.it!=null&&+el.dataset.it!==state.sel){ el.innerHTML=''; return; } el.innerHTML=(live.ok?liveText(+el.dataset.live):'')||(wait?`<span class="lv wait"><i></i>${tr('Connecting to live buses…')}</span>`:''); });
   b.querySelectorAll('[data-dep]').forEach(el=>{ const h=liveDep(+el.dataset.dep); el.innerHTML=h||el.dataset.sched; el.classList.toggle('islive',!!h); });
   const p=$('lvp'); if(p) p.hidden=!liveHas(); }
 // "Live" only when at least one bus of the trip is actually tracked
