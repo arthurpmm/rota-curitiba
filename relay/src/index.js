@@ -9,6 +9,8 @@ import { newVapidKeys, sendPush, validSubscription } from "./push.js";
 
 const IDLE_MS = 10 * 60 * 1000;     // drop the URBS connection after 10 min without requests
 const STALE_MS = 6 * 60 * 1000;     // forget buses not heard from for 6 min
+const SAVE_MS = 30 * 1000;          // keep a copy of the positions in storage: a restart (redeploy, eviction) then
+                                    // starts from them instead of an empty map while URBS sends its first round (~40 s)
 
 export default {
   async fetch(req, env) {
@@ -45,6 +47,19 @@ export class LiveFeed {
     this.buses = new Map();          // id -> [id, line, lat, lon, "HH:MM", status, dir, nextName, nextTime, tabela, receivedMs]
     this.conn = null; this.connecting = null; this.connectedAt = 0; this.lastReq = 0;
     this.lastMsg = 0; this.mode = ""; this.err = ""; this.ping = null; this.msgs = 0;
+    this.savedAt = 0; this.restoredAt = 0;
+    state.blockConcurrencyWhile(async () => {
+      try {
+        const s = await state.storage.get("buses");
+        if (s && Date.now() - s.t < STALE_MS) { for (const b of s.b) this.buses.set(b[0], b); this.restoredAt = s.t; this.savedAt = Date.now(); }
+      } catch (e) {}
+    });
+  }
+
+  save() {
+    if (Date.now() - this.savedAt < SAVE_MS) return;
+    this.savedAt = Date.now();
+    this.state.storage.put("buses", { t: Date.now(), b: [...this.buses.values()] }).catch(() => {});
   }
 
   async fetch(req) {
@@ -53,7 +68,7 @@ export class LiveFeed {
     await this.state.storage.setAlarm(Date.now() + 60 * 1000);
     this.ensure();
     if (url.pathname === "/status") {
-      return json({ connected: !!this.conn, mode: this.mode, since: this.connectedAt, lastMsg: this.lastMsg, msgs: this.msgs, buses: this.buses.size, err: this.err });
+      return json({ connected: !!this.conn, mode: this.mode, since: this.connectedAt, lastMsg: this.lastMsg, msgs: this.msgs, buses: this.buses.size, restored: this.restoredAt, err: this.err });
     }
     const lines = new Set((url.searchParams.get("l") || "").split(",").map(s => s.trim()).filter(Boolean).slice(0, 40));
     const now = Date.now(), out = [];
@@ -61,9 +76,10 @@ export class LiveFeed {
       if (now - b[10] > STALE_MS) { this.buses.delete(id); continue; }
       if (lines.has(b[1])) out.push(b.slice(0, 10));
     }
-    // warm: true once a full city-wide round (~1 min) has been received since connecting
-    const warm = !!this.conn && now - this.connectedAt > 70 * 1000;
-    return json({ t: now, ok: !!this.conn, warm, b: out });
+    // warm: true once a full city-wide round (~1 min) has been received since connecting, or positions saved
+    // less than 90 s before a restart were restored (newer ones replace them as they arrive)
+    const warm = (!!this.conn && now - this.connectedAt > 70 * 1000) || (this.restoredAt > 0 && now - this.restoredAt < 90 * 1000);
+    return json({ t: now, ok: !!this.conn || (warm && out.length > 0), warm, b: out });
   }
 
   async alarm() {
@@ -117,6 +133,7 @@ export class LiveFeed {
     const s = Array.isArray(d.SENTIDO) ? d.SENTIDO : [];
     const st = /ATRAS/i.test(d.SITUACAO || "") ? "late" : /ADIANT/i.test(d.SITUACAO || "") ? "early" : /HOR/i.test(d.SITUACAO || "") ? "ok" : "";
     this.buses.set(d.ID_VEICULO, [d.ID_VEICULO, String(d.COD_LINHA), Math.round(+d.LAT * 1e5) / 1e5, Math.round(+d.LON * 1e5) / 1e5, d.DTHR || "", st, d.SENT || "", s[1] || "", s[2] || "", d.TABELA || "", Date.now()]);
+    this.save();
   }
 }
 

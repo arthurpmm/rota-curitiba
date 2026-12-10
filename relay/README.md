@@ -9,7 +9,8 @@ feed while someone is using the app, remembers the latest position of each bus, 
     GET /live?l=621,703
 
 with only the buses of those lines (a few KB). After 10 minutes without requests it disconnects,
-so it uses nothing when nobody is looking. `GET /status` shows whether it is connected.
+so it uses nothing when nobody is looking. Every 30 s it saves the positions to its storage, so a
+restart (redeploy, eviction) starts from them instead of an empty map while URBS sends its first round. `GET /status` shows whether it is connected.
 
 It also sends **leave alerts**: the app posts a Web Push subscription and the moments to notify
 (`POST /alert`, `DELETE /alert?id=`), and a second Durable Object sends the notifications at those
