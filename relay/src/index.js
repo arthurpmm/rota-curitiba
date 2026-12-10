@@ -7,7 +7,13 @@
 import { connect } from "cloudflare:sockets";
 import { newVapidKeys, sendPush, validSubscription } from "./push.js";
 
-const IDLE_MS = 10 * 60 * 1000;     // drop the URBS connection after 10 min without requests
+const IDLE_MS = 10 * 60 * 1000;     // at night, drop the URBS connection after 10 min without requests
+/* During the day it stays connected even when nobody is using the app, so the first person never waits ~40 s for URBS's first
+   round of positions. 5:30–24:00 in Curitiba (UTC−3, no daylight saving) is ~8,500 GB-s a day of the free plan's 13,000. */
+const DAY_FROM = 5.5, DAY_TO = 24;
+const curitibaHour = (ms = Date.now()) => (((ms / 3600000 - 3) % 24) + 24) % 24;
+const daytime = (ms = Date.now()) => { const h = curitibaHour(ms); return h >= DAY_FROM && h < DAY_TO; };
+const nextMorning = (ms = Date.now()) => { const h = curitibaHour(ms); return ms + ((DAY_FROM - h + 24) % 24 || 24) * 3600000; };
 const STALE_MS = 6 * 60 * 1000;     // forget buses not heard from for 6 min
 const SAVE_MS = 30 * 1000;          // keep a copy of the positions in storage: a restart (redeploy, eviction) then
                                     // starts from them instead of an empty map while URBS sends its first round (~40 s)
@@ -83,7 +89,9 @@ export class LiveFeed {
   }
 
   async alarm() {
-    if (Date.now() - this.lastReq > IDLE_MS) { this.close("idle"); return; }
+    if (!daytime() && Date.now() - this.lastReq > IDLE_MS) {           // night and unused: disconnect until the morning
+      this.close("idle"); await this.state.storage.setAlarm(nextMorning()); return;
+    }
     await this.state.storage.setAlarm(Date.now() + 60 * 1000);
     if (this.conn && Date.now() - this.lastMsg > 3 * 60 * 1000) this.close("silent");   // reconnect on next request
     this.ensure();

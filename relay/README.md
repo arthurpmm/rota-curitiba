@@ -8,8 +8,9 @@ feed while someone is using the app, remembers the latest position of each bus, 
 
     GET /live?l=621,703
 
-with only the buses of those lines (a few KB). After 10 minutes without requests it disconnects,
-so it uses nothing when nobody is looking. Every 30 s it saves the positions to its storage, so a
+with only the buses of those lines (a few KB). From 5:30 to midnight (Curitiba time) it stays connected
+even when nobody is using the app, so nobody waits for URBS's first round of positions (~40 s); at night
+it disconnects after 10 minutes without requests. That is ~8,500 GB-s a day of the free plan's 13,000. Every 30 s it saves the positions to its storage, so a
 restart (redeploy, eviction) starts from them instead of an empty map while URBS sends its first round. `GET /status` shows whether it is connected.
 
 It also sends **leave alerts**: the app posts a Web Push subscription and the moments to notify
