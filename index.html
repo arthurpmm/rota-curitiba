@@ -228,8 +228,8 @@ button{ -webkit-tap-highlight-color:transparent }
 .lv{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--accent);font-size:12px}
 .lv i,.lvpill i{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none;animation:lvp 1.6s ease-out infinite}
 .lv.late{color:#d9822b}.lv.early{color:#2f7fd1}
-.tlv{display:block}.tlv.late{color:#d9822b}.tlv.early{color:#2f7fd1}
-.tsc{display:block;font-size:10.5px;font-weight:500;color:var(--muted);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--muted) 70%,transparent);line-height:1.2}
+.tlv{display:block;color:var(--accent)}
+.tsc{display:block;font-size:10.5px;font-weight:500;color:var(--muted);line-height:1.2}
 .tt .tlv{display:inline}.tt .tsc{display:none}
 .lvpill{display:inline-flex;align-items:center;gap:5px;margin-left:auto;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);padding:2px 8px;border-radius:20px;background:color-mix(in srgb,var(--accent) 13%,transparent)}
 .lvpill[hidden]{display:none}
@@ -293,7 +293,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.32";
+const APP_VERSION="2026-12-09.33";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -1797,8 +1797,8 @@ function liveText(li){ const c=live.legs.get(li); if(!c) return ''; const n=nowF
 function delayTxt(dm){ return Math.abs(dm)<=1?tr('on time'):dm>0?tr('{m} min late',{m:dm}):tr('{m} min early',{m:-dm}); }
 function liveDep(k){ const c=live.legs.get('d'+k); if(!c||!live.ok) return ''; const n=nowFor(c.eta), m=Math.max(0,Math.round((c.eta-n)/60)), dm=Math.round(c.delay/60);
   return `<span class="lv${Math.abs(dm)<=1?'':dm>0?' late':' early'}"><i></i>${m<=0?tr('now'):m+' min'}</span><small class="lvd">${delayTxt(dm)}</small>`; }
-/* live times in the trip details, once the planned bus itself is tracked: its time replaces the scheduled one (shown crossed out
-   under it). An early bus also moves the time to leave earlier; a late one does not (if it makes up time you would miss it). The
+/* live times in the trip details, once the planned bus itself is tracked: its time replaces the scheduled one (in green, the
+   scheduled one under it). An early bus also moves the time to leave earlier; a late one does not (if it makes up time you would miss it). The
    times after it follow it as long as no later transfer is involved. */
 function liveTimes(){ const b=$('body'); if(!b) return; const cells=b.querySelectorAll('[data-lt]'); if(!cells.length) return;
   const it=state.view==='detail'?state.itins[state.sel]:null; let shift=null, nl=-1, first=false, lastRide=false;
@@ -1815,7 +1815,7 @@ function liveTimes(){ const b=$('body'); if(!b) return; const cells=b.querySelec
       else if((k[0]==='d'||k[0]==='m'||k[0]==='a')&&idx===nl) v=sch+shift;
       else if(lastRide&&((k[0]==='w'&&idx>nl)||k==='e'||k==='he')) v=sch+shift; }
     const f=down?fmtDown:fmt;
-    if(v!=null&&f(v)!==fmt(sch)){ const cls=v<sch?'early':'late'; el.innerHTML=`<span class="tlv ${cls}">${f(v)}</span><s class="tsc">${fmt(sch)}</s>`; el.title=tr('Scheduled {t}',{t:fmt(sch)}); }
+    if(v!=null&&f(v)!==fmt(sch)){ const cls=v<sch?'early':'late'; el.innerHTML=`<span class="tlv ${cls}">${f(v)}</span><span class="tsc">${fmt(sch)}</span>`; el.title=tr('Scheduled {t}',{t:fmt(sch)}); }
     else if(el.firstElementChild){ el.textContent=fmt(sch); el.removeAttribute('title'); } } }
 function liveDOM(){ const b=$('body'); if(!b) return; liveTimes(); b.querySelectorAll('[data-live]').forEach(el=>{ el.innerHTML=live.ok?liveText(+el.dataset.live):''; });
   b.querySelectorAll('[data-dep]').forEach(el=>{ const h=liveDep(+el.dataset.dep); el.innerHTML=h||el.dataset.sched; el.classList.toggle('islive',!!h); });
