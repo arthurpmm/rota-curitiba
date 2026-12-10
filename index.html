@@ -297,7 +297,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.37";
+const APP_VERSION="2026-12-09.38";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -1766,13 +1766,15 @@ function liveCands(pi,pos,day,n,col,maxF=Infinity){ const P=D.pats[pi], code=D.r
     let bj=-1,bc=1e9,bd=0; for(let j=0;j<T.st.length;j++){ const d=wrapD(tf-tAt(P,day,j,pr.f)); if(Math.abs(d)>25*60) continue; const c=Math.abs(d)+(b.st==='late'&&d<0?400:0)+(b.st==='early'&&d>0?400:0)+(b.st==='ok'&&Math.abs(d)>240?300:0); if(c<bc){bc=c;bj=j;bd=d;} }
     if(bj<0) continue;
     const hp=histOf(P);
-    if(hp){ /* how long this stretch usually takes at this hour; an early bus still waits at the start and at mid-route terminals
-               for its departure time */
-      let t=pr.f<0.05?Math.max(tf,tripTime(P,day,bj,0)):tf, f=pr.f;
-      for(let q=Math.max(1,Math.ceil(f-0.3));q<pos&&q<P.stops.length-1;q++){ const g=searchIdx[stopGroup[P.stops[q]]]; if(g&&g.term&&q>f){ t+=histTravel(hp,day,f,q,t); t=Math.max(t,tripTime(P,day,bj,q)); f=q; } }
-      t+=histTravel(hp,day,f,pos,t);
-      /* checked on past days (Dec 2026, trips not used to build the times): within 2 min for 93% of arrivals 5–10 min ahead, 78% at 10–20 min */
-      const eta=t-Math.min(45,10+0.03*Math.max(0,t-n));          // a few seconds early, so you are at the stop in time
+    if(hp){ /* how long this stretch usually takes at this hour; a bus parked at the start leaves at its departure time */
+      /* no waiting at mid-route terminals: on past days early buses did not reliably hold there (planned times were less
+         accurate with that rule, and live predictions came out 1–2 min late) */
+      let t=pr.f<0.05?Math.max(tf,tripTime(P,day,bj,0)):tf;
+      t+=histTravel(hp,day,pr.f,pos,t);
+      /* checked on past days (Dec 2026, trips not used to build the times): within 2 min for 93% of arrivals 5–10 min ahead, 78% at 10–20 min.
+         Live (9 Dec, 175 arrivals): shown ~40 s + 13% of the time left early, capped at 2¼ min, so buses rarely come before the time
+         shown (more than 1 min before: 9–18%, was 19–44%) while waits stay short */
+      const eta=t-Math.min(135,40+0.13*Math.max(0,t-n));
       out.push({b,eta:Math.max(n,eta),delay:t-tripTime(P,day,bj,pos),trip:bj,hist:true}); continue; }
     if(pr.f<0.05&&bd<0) bd=0;            // parked at the start of the line: waiting to leave on time, not early
     /* early, but a terminal lies between the bus and your stop (or it is at one now): it waits there for its departure time,
