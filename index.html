@@ -297,7 +297,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-10.6";
+const APP_VERSION="2026-12-10.7";
 const FILEV={data:'dd2e94dff2',hist:'271d4a6e1b',places:'3ce709a7df',walk:'59d109d1fa',basemap:'3b0fa7241a',basemap_rmc:'334a197442'};   // data files' fingerprints (tools/stamp.py)
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
@@ -1825,7 +1825,7 @@ function liveCands(pi,pos,day,n,col,maxF=Infinity){ const P=D.pats[pi], code=D.r
          Live (9 Dec, 175 arrivals): shown ~40 s + 13% of the time left early, capped at 2¼ min, so buses rarely come before the time
          shown (more than 1 min before: 9–18%, was 19–44%) while waits stay short */
       const eta=t-Math.min(135,40+0.13*Math.max(0,t-n));
-      out.push({b,eta:Math.max(n,eta),delay:t-tripTime(P,day,bj,pos),trip:bj,hist:true}); continue; }
+      const shown=Math.max(n,eta); out.push({b,eta:shown,delay:shown-tripTime(P,day,bj,pos),trip:bj,hist:true}); continue; }   // early/late as shown: the same time as on screen, margin included
     if(pr.f<0.05&&bd<0) bd=0;            // parked at the start of the line: waiting to leave on time, not early
     /* early, but a terminal lies between the bus and your stop (or it is at one now): it waits there for its departure time,
        so from that terminal on it runs on schedule */
@@ -1833,7 +1833,7 @@ function liveCands(pi,pos,day,n,col,maxF=Infinity){ const P=D.pats[pi], code=D.r
     /* measured against real arrivals (Dec 2026, 143 stops): buses reach the stop 2–3 min before the schedule-based estimate,
        more the further away they are. Shown a little earlier so you are at the stop in time: 0.8 min + 12% of the time left, ≤ 2 min */
     const left=Math.max(0,wrapD(tripTime(P,day,bj,pos)+bd-n)), early=Math.min(120,48+0.12*left);
-    out.push({b,eta:n+Math.max(0,left-early),delay:bd,trip:bj}); }
+    const shown=n+Math.max(0,left-early); out.push({b,eta:shown,delay:shown-tripTime(P,day,bj,pos),trip:bj}); }
   /* a bus waiting at the terminal where this direction starts: no guess about when it really leaves (that was ~9 min off).
      One of them gets the next scheduled departure that no moving bus is already running, with its timetable times. */
   if(waiting.length){ const used=new Set(out.map(c=>c.trip)); let j=-1;
@@ -1877,13 +1877,15 @@ function liveTimes(){ const b=$('body'); if(!b) return; const cells=b.querySelec
     const c=nl>=0&&live.legs.get(nl);
     if(c&&c.mine){ shift=wrapD(c.eta-it.legs[nl].dep); first=!it.legs.slice(0,nl).some(l=>l.type==='ride');
       lastRide=!it.legs.slice(nl+1).some(l=>l.type==='ride'&&!l.cont); } }
-  const prevRide=nl<0?-1:it.legs.slice(0,nl).map(l=>l.type==='ride').lastIndexOf(true);
+  const prevRide=nl<0?-1:it.legs.slice(0,nl).map(l=>l.type==='ride').lastIndexOf(true), nextRide=nl<0?-1:it.legs.findIndex((l,i)=>i>nl&&l.type==='ride'&&!l.cont);
   for(const el of cells){ const k=el.dataset.lt, sch=+el.dataset.s; let v=null, down=false;
     if(shift!=null&&(el.dataset.it==null||+el.dataset.it===state.sel)){ const idx=+k.slice(1);
       if(k[0]==='w'&&idx<nl&&idx>prevRide&&shift<0){ v=sch+shift; down=true; }                     // walking to the bus: leave earlier
       else if(k==='hs'&&first&&shift<0){ v=sch+shift; down=true; }
       else if((k[0]==='d'||k[0]==='m'||k[0]==='a')&&idx===nl) v=sch+shift;
-      else if(lastRide&&((k[0]==='w'&&idx>nl)||k==='e'||k==='he')) v=sch+shift; }
+      else if(lastRide&&((k[0]==='w'&&idx>nl)||k==='e'||k==='he')) v=sch+shift;
+      else if(!lastRide&&k[0]==='w'&&idx>nl&&idx<nextRide&&shift>0) v=Math.min(sch+shift,it.legs[nextRide].dep);   // walking on to the next bus starts when you get off
+    }
     const f=down?fmtDown:fmt;
     if(v!=null&&f(v)!==fmt(sch)){ const cls=v<sch?'early':'late'; el.innerHTML=`<span class="tlv ${cls}">${f(v)}</span><span class="tsc"><em>${tr('sched.')}</em>${fmt(sch)}</span>`; el.title=tr('Scheduled {t}',{t:fmt(sch)}); }
     else if(el.firstElementChild){ el.textContent=fmt(sch); el.removeAttribute('title'); } } }
