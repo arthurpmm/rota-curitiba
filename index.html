@@ -297,7 +297,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-09.39";
+const APP_VERSION="2026-12-10.2";
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -586,6 +586,15 @@ function buildItin(rounds,k,s,wDest,t0,day){
   for(let i=legs.length-1;i>0;i--){ const a=legs[i-1], b=legs[i]; if(a.type==='walk'&&b.type==='walk'){ const m={type:'walk',from:a.from,to:b.to,dur:a.dur+(a.xfer?MIN_XFER:0)+b.dur,xfer:b.xfer};
       try{ const pa=a.from==='orig'?[state.from.x,state.from.y]:markerPos(a.from), pb=b.to==='dest'?[state.to.x,state.to.y]:markerPos(b.to); const wp=walkPath(pa[0],pa[1],pb[0],pb[1]); if(wp&&wp.len){ const d=streetSec(wp.cost||wp.len); if(d<m.dur) m.dur=d; } }catch(e){}
       legs.splice(i-1,2,m); } }
+  /* getting off just outside a terminal to walk in and catch the next bus means paying again: if the bus you are on goes on
+     into that terminal in time for the next bus, stay on it (the change is then inside, with no new fare) */
+  for(let i=0;i+2<legs.length;i++){ const A=legs[i], W=legs[i+1], B=legs[i+2]; if(A.type!=='ride'||W.type!=='walk'||B.type!=='ride') continue;
+    const PA=D.pats[A.p], sb=D.pats[B.p].stops[B.fromPos], gb=stopGroup[sb], g=searchIdx[gb]; if(!g||!(g.term||g.tube)||stopGroup[PA.stops[A.toPos]]===gb) continue;
+    for(let q=A.toPos+1;q<=Math.min(A.toPos+8,PA.stops.length-1);q++){ const sq=PA.stops[q]; if(stopGroup[sq]!==gb) continue;
+      const tq=tripTime(PA,day,A.trip,q); let w=MIN_XFER+60; const f=foot[sq]||[]; for(let k=0;k<f.length;k+=2) if(f[k]===sb){ w=f[k+1]; break; }
+      if(sq===sb) w=SAME_XFER;
+      if(tq+w<=B.dep){ A.toPos=q; A.arr=tq; W.from=sq; W.dur=Math.max(0,w-MIN_XFER); W.xfer=true; }
+      break; } }
   // same line continuing (URBS splits some runs at timing points): mark as "stay on board"
   for(let i=0;i<legs.length;i++){ const a=legs[i]; if(a.type!=='ride')continue; let j=i+1; while(j<legs.length&&legs[j].type==='walk'&&legs[j].dur<45)j++; const b=legs[j];
     if(b&&b.type==='ride'&&D.pats[a.p].route===D.pats[b.p].route&&b.dep-a.arr<=240&&SNAME[D.pats[a.p].stops[a.toPos]]===SNAME[D.pats[b.p].stops[b.fromPos]]){ b.cont=true; for(let k=i+1;k<j;k++)legs[k].hide=true; } }
@@ -1383,7 +1392,10 @@ function flyTo(tx,ty,ts,dur=650){ stopCam(); if(!D||!W){ view.x=tx; view.y=ty; v
 const ptrs=new Map(); let pinch0=null, moved=false, downAt=null;
 let vel=[0,0], lastMove=0;
 let lastPtr='mouse';
-cv.addEventListener('pointerdown',e=>{ lastPtr=e.pointerType; userMoved=true; stopCam(); vel=[0,0]; cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,[e.clientX,e.clientY]); moved=false; downAt=[e.clientX,e.clientY]; if(ptrs.size===2){ const [a,b]=[...ptrs.values()]; pinch0={d:Math.hypot(a[0]-b[0],a[1]-b[1]),s:view.s}; } });
+/* a finger whose lift was never reported (Safari taking over a gesture, something drawn over the map mid-touch) would stay in
+   ptrs: every later one-finger drag then became a pinch with that ghost finger, and the map only zoomed. A new gesture's
+   first finger (isPrimary) starts from a clean slate. */
+cv.addEventListener('pointerdown',e=>{ if(e.isPrimary||e.pointerType==='mouse'){ ptrs.clear(); pinch0=null; } lastPtr=e.pointerType; userMoved=true; stopCam(); vel=[0,0]; try{ cv.setPointerCapture(e.pointerId); }catch(_){} ptrs.set(e.pointerId,[e.clientX,e.clientY]); moved=false; downAt=[e.clientX,e.clientY]; if(ptrs.size===2){ const [a,b]=[...ptrs.values()]; pinch0={d:Math.hypot(a[0]-b[0],a[1]-b[1]),s:view.s}; } });
 cv.addEventListener('pointermove',e=>{ if(!ptrs.has(e.pointerId))return; const old=ptrs.get(e.pointerId); const nw=[e.clientX,e.clientY]; ptrs.set(e.pointerId,nw);
   if(downAt && Math.hypot(nw[0]-downAt[0],nw[1]-downAt[1])>(e.pointerType==='touch'?12:6)) moved=true;   // a finger wobbles a little on a tap
   if(ptrs.size===1){ const dx=nw[0]-old[0], dy=nw[1]-old[1]; view.x-=dx/view.s; view.y+=dy/view.s; const now=performance.now(), dt=Math.max(8,now-lastMove); lastMove=now; vel=[vel[0]*0.4+dx/dt*0.6, vel[1]*0.4+dy/dt*0.6]; draw(); }
@@ -1392,7 +1404,8 @@ const up=e=>{ ptrs.delete(e.pointerId); if(ptrs.size<2)pinch0=null;
   if(ptrs.size===0 && moved && performance.now()-lastMove<80 && Math.hypot(vel[0],vel[1])>0.15){ let [vx,vy]=vel; let t=performance.now();
     const glide=now=>{ const dt=now-t; t=now; view.x-=vx*dt/view.s; view.y+=vy*dt/view.s; const k=Math.pow(0.992,dt); vx*=k; vy*=k; render(); momentum=Math.hypot(vx,vy)>0.02?requestAnimationFrame(glide):null; };
     momentum=requestAnimationFrame(glide); } if(ptrs.size===0 && !moved && downAt) tap(e.clientX,e.clientY); if(ptrs.size===0)downAt=null; };
-cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);pinch0=null;downAt=null;});
+cv.addEventListener('pointerup',up); const lost=e=>{ if(!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId); if(ptrs.size<2) pinch0=null; if(!ptrs.size) downAt=null; };
+cv.addEventListener('pointercancel',lost); cv.addEventListener('lostpointercapture',lost);
 cv.addEventListener('wheel',e=>{ userMoved=true; e.preventDefault(); zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*0.0015)); },{passive:false});
 function zoomAt(px,py,f){ const [wx,wy]=s2w(px,py); view.s=Math.min(6,Math.max(0.02,view.s*f)); const [nx,ny]=s2w(px,py); view.x+=wx-nx; view.y+=wy-ny; draw(); }
 $('zin').onclick=()=>{userMoved=true; flyTo(view.x,view.y,Math.min(6,view.s*1.8),350);}; $('zout').onclick=()=>{userMoved=true; flyTo(view.x,view.y,Math.max(0.02,view.s/1.8),350);};
@@ -1565,6 +1578,15 @@ function plan(laterFrom){
     if(lines(y)===lines(x)) return y.end<=x.end&&y.start>=x.start&&y.walk<=x.walk&&(y.end<x.end||y.start>x.start||y.walk<x.walk);
     return y.rides<=x.rides&&y.walk<=x.walk+60&&y.end<=x.end-600&&y.start>=x.start-60; };   // a different set of lines stays unless beaten by 10+ min
   list=list.filter(x=>!list.some(y=>worse(x,y)));
+  /* connections that aren't worth it: paying another fare that saves less than 15 min, an extra transfer that saves less than
+     6 min, or a hop of one stop (or under 4 min) in a trip with transfers when a trip without such a hop is at most 10 min slower;
+     unless it spares 5+ min of walking */
+  if(PREF!=='fast'){ const gainOver=(x,y)=>arrive?(x.start-y.start):(y.end-x.end);    // how much earlier x gets you there than y
+    const hop=x=>x.rides>=2&&x.legs.some(l=>l.type==='ride'&&!l.cont&&(l.toPos-l.fromPos<=1||l.arr-l.dep<240));
+    list=list.filter(x=>!list.some(y=>y!==x&&(
+      (itinFare(y).paid<itinFare(x).paid&&gainOver(x,y)<15*60)||
+      (y.rides<x.rides&&itinFare(y).paid<=itinFare(x).paid&&gainOver(x,y)<6*60&&y.walk-x.walk<5*60)||
+      (hop(x)&&!hop(y)&&gainOver(x,y)<10*60&&y.walk-x.walk<5*60)))); }   // a short ride that spares 5+ min of walking stays
   if(arrive) list=list.filter(i=>i.end<=T);
   const bestEnd=Math.min(...list.map(i=>i.end)); if(!arrive) list=list.filter(i=>i.end<=bestEnd+(PREF==='best'||PREF==='fast'?40:75)*60);
   // at most 2 departures of the same combination of lines
