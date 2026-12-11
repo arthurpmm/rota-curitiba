@@ -9,13 +9,17 @@ Output, added to data.json:
   net.sp  per stop: its position on the street ([x, y]) or 0
   pats[i][6]  the pattern's path as signed chain refs (k+1 forward, -(k+1) backward)
   pats[i][7]  for each stop, the index in [6] where the path from that stop starts
+  pats[i][8]  (only when there are some) positions of stops the buses have not passed in the last days: a detour
 The raw shapes are dropped afterwards (the app no longer needs them).
 
-Usage: python3 -I netpaths.py <roads.json> <data.json>
+With the GPS file of tools/gpsroads.py, a line is drawn along the streets its buses actually drove in the last days (road
+works detours included), and stops they no longer pass are listed in pats[i][8].
+
+Usage: python3 -I netpaths.py <roads.json> <data.json> [gps.json]
 """
 import json, math, sys, heapq, collections, time
 
-osmf, dataf = sys.argv[1], sys.argv[2]
+osmf, dataf = sys.argv[1], sys.argv[2]; gpsf = sys.argv[3] if len(sys.argv) > 3 else None
 LAT0, LON0 = -25.4296, -49.2713
 KX, KY = 111320 * math.cos(math.radians(LAT0)), 110540
 t0 = time.time()
@@ -87,17 +91,71 @@ for ri, enc in d.get("shapes", []):
                 if abs(math.sin(ea - hd)) < 0.5: onshape[ri].add(i)
 print("shape roads:", round(time.time() - t0, 1), "s")
 
+# ---------------- which roads each line's buses drove, and in which direction (GPS of the last days) ----------------
+GC = 20                                      # cell size of gpsroads.py
+gcells = {}                                  # route -> {cell: [passes per heading sector 0-7, unknown]}
+ongps = collections.defaultdict(set)         # route -> (edge, forward) the buses drove along, in that direction
+if gpsf:
+    G = json.load(open(gpsf))
+    by_code = collections.defaultdict(list)
+    for ri, r in enumerate(routes): by_code[r[0]].append(ri)
+    for code, a in G.items():
+        cells = {}
+        for k in range(0, len(a), 4): cells.setdefault((a[k], a[k + 1]), [0] * 9)[a[k + 2]] += a[k + 3]
+        if len(cells) < 150: continue          # too little to go on (a line that hardly ran)
+        for ri in by_code.get(code, ()): gcells[ri] = cells
+    def driven(cells, x, y, sec):
+        """passes near (x, y) heading within ±45° of sector sec"""
+        cx, cy = round(x / GC), round(y / GC); n = 0
+        for i in (-1, 0, 1):
+            for j in (-1, 0, 1):
+                c = cells.get((cx + i, cy + j))
+                if c: n += c[sec] + c[(sec + 1) % 8] + c[(sec - 1) % 8]
+        return n >= 2
+    done = {}
+    for ri, cells in gcells.items():
+        if id(cells) in done: ongps[ri] = done[id(cells)]; continue
+        cand = set()
+        for (cx, cy), c in cells.items():
+            if sum(c[:8]) >= 2:
+                for dd, i, t in near_edges(cx * GC, cy * GC, 18): cand.add(i)
+        on = set()
+        for i in cand:
+            ax, ay, bx, by = NX[EU[i]], NY[EU[i]], NX[EV[i]], NY[EV[i]]
+            L = math.hypot(bx - ax, by - ay)
+            if L < 0.5: continue
+            sec = int(math.floor((math.atan2(by - ay, bx - ax) + math.pi / 8) / (math.pi / 4))) % 8
+            m = max(1, int(L // 8))
+            pts = [(ax + (bx - ax) * k / m, ay + (by - ay) * k / m) for k in range(m + 1)]
+            for fwd, sc in ((True, sec), (False, (sec + 4) % 8)):
+                if sum(driven(cells, x, y, sc) for x, y in pts) >= 0.6 * len(pts): on.add((i, fwd))
+        ongps[ri] = done[id(cells)] = on
+    print("gps roads:", len(gcells), "routes,", round(time.time() - t0, 1), "s")
+
 # ---------------- put the stops on the streets (split edges there) ----------------
 stop_routes = collections.defaultdict(set)
+stop_dir = collections.defaultdict(lambda: [0.0, 0.0])   # the buses' direction of travel at each stop (sum of unit vectors)
 for P in pats:
-    for s in P[2]: stop_routes[s].add(P[0])
+    S = P[2]
+    for k, s in enumerate(S):
+        stop_routes[s].add(P[0])
+        p, n = S[max(0, k - 1)], S[min(len(S) - 1, k + 1)]
+        dx, dy = SX[n] - SX[p], SY[n] - SY[p]; L = math.hypot(dx, dy)
+        if L > 1: stop_dir[s][0] += dx / L; stop_dir[s][1] += dy / L
 splits = collections.defaultdict(list)       # edge -> [(t, stop)]
 snode = {}
 for s in stop_routes:
     best = None
+    hx, hy = stop_dir[s]; hl = math.hypot(hx, hy)
+    groutes = [r for r in stop_routes[s] if r in gcells]
     for dd, i, t in near_edges(SX[s], SY[s], 150):
         on = any(i in onshape[r] for r in stop_routes[s])
         sc = dd + (0 if on else 20) + max(0, dd - 50) * 2   # far from the street: strongly prefer the nearest one
+        if groutes and hl > 0.8:             # divided roads: the carriageway the buses drive in their direction here
+            ex, ey = NX[EV[i]] - NX[EU[i]], NY[EV[i]] - NY[EU[i]]; el = math.hypot(ex, ey) or 1
+            dot = (ex * hx + ey * hy) / (el * hl)
+            ok = any((dot > 0.5 and (i, True) in ongps[r]) or (dot < -0.5 and (i, False) in ongps[r]) for r in groutes)
+            sc += 0 if ok else 25
         if best is None or sc < best[0]: best = (sc, i, t)
     if best: splits[best[1]].append((best[2], s))
 # rebuild edge list with stop nodes inserted
@@ -130,18 +188,30 @@ print("stops placed:", len(snode), round(time.time() - t0, 1), "s")
 
 # ---------------- route each pattern ----------------
 OFF = 2.4                                    # roads away from the line's shape cost this much more
-def route(ri, a, b):
+GOFF = 6.0                                   # roads the line's buses did not drive in the last days cost this much more
+GREV = 12.0                                  # roads they drove only the other way (one-way streets, the other direction)
+def route(ri, a, b, shape=False, back=None):
+    """cheapest street path from node a to node b; shape: guided by the URBS shape even when there is GPS; back: the
+    edge the bus arrived on, not to be driven back along (the GPS of a line's two directions makes a U-turn look driven)"""
     if a == b: return []
-    on = onshape.get(ri, ())
+    gps = ri in gcells and not shape
+    on = ongps[ri] if gps else onshape.get(ri, ())
+    off = GOFF if gps else OFF
     lim = 4 * math.hypot(NX[a] - NX[b], NY[a] - NY[b]) + 1500
     dist = {a: 0.0}; prev = {}; pq = [(0.0, a)]
     while pq:
         dv, v = heapq.heappop(pq)
         if v == b: break
-        if dv > dist.get(v, 1e18) or dv > lim * OFF: continue
+        if dv > dist.get(v, 1e18) or dv > lim * off: continue
         for e in adj[v]:
+            if v == a and e == back: continue
             w = EV[e] if EU[e] == v else EU[e]
-            c = ELEN[e] * EF[e] * (1 if (orig[e] >= 0 and orig[e] in on) else OFF)
+            if gps:
+                fwd = EU[e] == v; good = orig[e] >= 0 and (orig[e], fwd) in on      # driven in this direction
+                # streets the buses drove cost their length, whatever their class
+                f = 1 / EF[e] if good else GREV if (orig[e] >= 0 and (orig[e], not fwd) in on) else off
+            else: f = 1 if (orig[e] >= 0 and orig[e] in on) else off
+            c = ELEN[e] * EF[e] * f
             nd = dv + c
             if nd < dist.get(w, 1e18): dist[w] = nd; prev[w] = (v, e); heapq.heappush(pq, (nd, w))
     if b not in prev: return None
@@ -160,17 +230,73 @@ def shape_part(ri, ax, ay, bx, by):
         db = math.hypot(sh[ib][0] - bx, sh[ib][1] - by)
         if da < 200 and db < 200 and (best is None or da + db < best[0]): best = (da + db, sh[ia:ib + 1])
     return [p for p in best[1]] if best else []
+def undriven(cells, r):
+    """metres of the path the buses did not drive (either way, within ~30 m)"""
+    tot = hit = 0.0
+    for e in r:
+        ax, ay, bx, by = NX[EU[e]], NY[EU[e]], NX[EV[e]], NY[EV[e]]; L = ELEN[e]; m = max(1, int(L // 10))
+        for k in range(m):
+            x, y = ax + (bx - ax) * (k + .5) / m, ay + (by - ay) * (k + .5) / m; cx, cy = round(x / GC), round(y / GC)
+            if sum(sum(cells.get((cx + i, cy + j), ())) for i in (-1, 0, 1) for j in (-1, 0, 1)) >= 2: hit += L / m
+            tot += L / m
+    return tot - hit
 cache = {}; fails = 0
 pat_edges = []                               # per pattern: list of (edge, forward?) and stop offsets
 virt = []                                    # straight fallback edges (when no road path)
+def skipped(P):
+    """stops this pattern's buses have not passed in the last days (no GPS within ~38 m), for a pattern that runs often on
+    weekdays and whose buses did pass the stops before and after: a detour. Terminals at the ends are never skipped."""
+    ri, S = P[0], P[2]; cells = gcells.get(ri)
+    if not cells or len(S) < 3: return []
+    tt = P[5].get("u") or []; A = len(P[4]) or 1
+    if len(tt) // A < 8: return []
+    def near(x, y, secs):                    # 2+ passes within 38 m, heading this pattern's way (not the line's other direction)
+        cx, cy = round(x / GC), round(y / GC); n = 0
+        for i in (-2, -1, 0, 1, 2):
+            for j in (-2, -1, 0, 1, 2):
+                c = cells.get((cx + i, cy + j))
+                if c and math.hypot((cx + i) * GC - x, (cy + j) * GC - y) <= 38: n += sum(c[q] for q in secs)
+        return n >= 2
+    def served(k):                           # near the stop, or near its place on the street
+        s = S[k]; p, q = S[max(0, k - 1)], S[min(len(S) - 1, k + 1)]
+        dx, dy = SX[q] - SX[p], SY[q] - SY[p]
+        ax_, ay_, bx_, by_ = SX[s] - SX[p], SY[s] - SY[p], SX[q] - SX[s], SY[q] - SY[s]
+        la, lb = math.hypot(ax_, ay_), math.hypot(bx_, by_)
+        # the direction of travel is clear only on a fairly straight run between close stops (not on loops, near terminals)
+        clear = 30 < la < 600 and 30 < lb < 600 and (ax_ * bx_ + ay_ * by_) / (la * lb) > 0.5
+        if not clear: secs = range(9)
+        else:
+            sec = int(math.floor((math.atan2(dy, dx) + math.pi / 8) / (math.pi / 4))) % 8
+            secs = [(sec + d) % 8 for d in (-2, -1, 0, 1, 2)]
+        v = snode[s]; return near(SX[s], SY[s], secs) or near(NX[v], NY[v], secs)
+    ok = [served(k) for k in range(len(S))]
+    if not ok[0] or not ok[-1] or sum(ok) < 0.6 * len(S): return []   # the pattern itself hardly ran
+    return [k for k in range(1, len(S) - 1) if not ok[k]]
+nskip = 0
 for P in pats:
     ri, S = P[0], P[2]; seq = []; sidx = []; cur = snode[S[0]]
+    sk = set(skipped(P)); nskip += len(sk)
+    P.append(sorted(sk))                     # temporarily at the end; moved to [8] below
     for k in range(len(S)):
         sidx.append(len(seq))
         if k == len(S) - 1: break
-        a, b = snode[S[k]], snode[S[k + 1]]
-        key = (ri, a, b)
-        if key not in cache: cache[key] = route(ri, a, b)
+        if k in sk: continue                 # the path goes from the last served stop to the next one
+        k2 = k + 1
+        while k2 in sk: k2 += 1
+        a, b = snode[S[k]], snode[S[k2]]
+        key = (ri, a, b, seq[-1][0] if seq else None)
+        if key not in cache:
+            plen = lambda r: sum(ELEN[e] for e in r)
+            r = route(ri, a, b, shape=True)
+            # the buses did not drive the shape's path (a detour, or a shape across blocks): the streets they drove instead,
+            # unless that is far longer (a GPS artefact)
+            if ri in gcells and (r is None or undriven(gcells[ri], r) > 80):
+                u0 = undriven(gcells[ri], r) if r is not None else 1e9
+                ok = lambda rg: rg is not None and undriven(gcells[ri], rg) <= u0 - 50 and (
+                    r is None or plen(rg) <= 1.5 * plen(r) + 300 or (undriven(gcells[ri], rg) < 30 and plen(rg) <= 3 * plen(r) + 500))
+                for rg in (route(ri, a, b, back=seq[-1][0] if seq else None), route(ri, a, b)):
+                    if ok(rg): r = rg; break
+            cache[key] = r
         r = cache[key]
         if r is None:                       # no road path (outside the mapped streets): follow the URBS shape instead
             fails += 1; pts = shape_part(ri, NX[a], NY[a], NX[b], NY[b]); r = []; v = a
@@ -184,7 +310,7 @@ for P in pats:
         for e in r:
             fwd = EU[e] == v; seq.append((e, fwd)); v = EV[e] if fwd else EU[e]
     pat_edges.append((seq, sidx))
-print("routed", len(pats), "patterns,", len(cache), "stop pairs,", fails, "without a road path", round(time.time() - t0, 1), "s")
+print("routed", len(pats), "patterns,", len(cache), "stop pairs,", fails, "without a road path,", nskip, "stops skipped by detours", round(time.time() - t0, 1), "s")
 
 # ---------------- chains: maximal runs of used road between junctions and stops ----------------
 used = set(e for seq, _ in pat_edges for e, _ in seq)
@@ -247,7 +373,8 @@ for P, (seq, sidx) in zip(pats, pat_edges):
         if not refs or refs[-1] != r: refs.append(r)
     for k in sidx:
         ridx.append(pos_map[k] if k < len(pos_map) else len(refs))
-    P[6:] = [refs, ridx]
+    sk = P[-1]
+    P[6:] = [refs, ridx] + ([sk] if sk else [])
 
 sp = [0] * NS
 for s, k in snode.items(): sp[s] = [round(NX[k]), round(NY[k])]

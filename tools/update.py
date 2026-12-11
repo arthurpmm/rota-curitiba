@@ -91,31 +91,44 @@ def main():
         r[1] = re.sub(r"/v\. ", "/V. ", r[1])
     json.dump(d, open(out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     run(os.path.join(TOOLS, "snapshapes.py"), os.path.join(tmp, "roads.json"), out)
-    run(os.path.join(TOOLS, "netpaths.py"), os.path.join(tmp, "roads.json"), out)      # street paths + shared chains
+
+    # GPS logs of the last days: the last 10 weekdays, and 6 Saturdays and 6 Sundays/holidays (fewer buses: more days for
+    # steady times); a file named YYYY_MM_DD holds the GPS of the day before. Newest first.
+    sys.path.insert(0, TOOLS); import hist as H
+    logs = []; want = {"u": 10, "s": 6, "d": 6}; day = datetime.datetime.strptime(pref, "%Y_%m_%d").date()
+    if os.environ.get("SKIP_HIST"): want = {"u": 3, "s": 0, "d": 0}
+    for back in range(0, 50):
+        f = day - datetime.timedelta(days=back); k = H.daykind(f - datetime.timedelta(days=1))
+        if want[k] <= 0: continue
+        dd = f.strftime("%Y_%m_%d"); p = os.path.join(raw, f"{dd}_veiculos.json.xz")
+        try: fetch(BASE + f"{dd}_veiculos.json.xz", p); logs.append(p); want[k] -= 1
+        except Exception: pass
+        if not any(want.values()): break
+    # where the buses drove on the 3 newest weekdays (weekend service skips some variants): lines are drawn along those
+    # streets, detours included, and stops they no longer pass are marked (tools/gpsroads.py, netpaths.py). Without it,
+    # the URBS shapes alone guide the paths.
+    gps = []
+    try:
+        wk = [p for p in logs if H.daykind(datetime.datetime.strptime(os.path.basename(p)[:10], "%Y_%m_%d").date()
+                                           - datetime.timedelta(days=1)) == "u"][:3]
+        if len(wk) >= 2:
+            gpsf = os.path.join(tmp, "gps.json"); run(os.path.join(TOOLS, "gpsroads.py"), gpsf, *wk); gps = [gpsf]
+    except Exception as e:
+        print("GPS roads not used:", e)
+    run(os.path.join(TOOLS, "netpaths.py"), os.path.join(tmp, "roads.json"), out, *gps)      # street paths + shared chains
     new = json.load(open(out, encoding="utf-8"))
 
-    # typical travel times between stops, from the GPS logs of the last days (tools/hist.py); a failure keeps the old file
+    # typical travel times between stops, from those GPS logs (tools/hist.py); a failure keeps the old file
     histf = os.path.join(ROOT, "hist.json"); hist_new = False
     try:
         if os.environ.get("SKIP_HIST"): raise RuntimeError("skipped (SKIP_HIST)")
-        # the last 10 weekdays, and 6 Saturdays and 6 Sundays/holidays (fewer buses: more days for steady times); a file
-        # named YYYY_MM_DD holds the GPS of the day before
-        sys.path.insert(0, TOOLS); import hist as H
-        logs = []; want = {"u": 10, "s": 6, "d": 6}; day = datetime.datetime.strptime(pref, "%Y_%m_%d").date()
-        for back in range(0, 50):
-            f = day - datetime.timedelta(days=back); k = H.daykind(f - datetime.timedelta(days=1))
-            if want[k] <= 0: continue
-            dd = f.strftime("%Y_%m_%d"); p = os.path.join(raw, f"{dd}_veiculos.json.xz")
-            try: fetch(BASE + f"{dd}_veiculos.json.xz", p); logs.append(p); want[k] -= 1
-            except Exception: pass
-            if not any(want.values()): break
         if len(logs) >= 5:
             hout = os.path.join(tmp, "hist.json"); run(os.path.join(TOOLS, "hist.py"), out, hout, *logs)
             old_h = open(histf, encoding="utf-8").read() if os.path.exists(histf) else ""
             if open(hout, encoding="utf-8").read() != old_h: shutil.copy(hout, histf); hist_new = True
-        for p in logs: os.remove(p)
     except Exception as e:
         print("travel times not rebuilt:", e)
+    for p in logs: os.remove(p)
 
     if content(new) == content(current) and not hist_new:
         print("Timetables unchanged since", cur_gen); print("CHANGED=0"); return

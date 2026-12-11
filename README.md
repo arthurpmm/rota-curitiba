@@ -2,7 +2,7 @@
 
 Bus trip planner for Curitiba: plans trips on real URBS timetables with transfers, shows next departures at every stop, searches addresses, and follows your location live.
 
-- Bus data: URBS open data via dadosabertos.c3sl.ufpr.br (snapshot 09/12/2026)
+- Bus data: URBS open data via dadosabertos.c3sl.ufpr.br (snapshot 11/12/2026)
 - Metropolitan lines: AMEP (Agência de Assuntos Metropolitanos do Paraná), from its official timetable viewer (editor.mobilibus.com, project 190vp), refreshed weekly by `tools/update.py`
 - Streets, places and addresses: © OpenStreetMap contributors (ODbL)
 - Places: Foursquare Open Source Places (Apache License 2.0)

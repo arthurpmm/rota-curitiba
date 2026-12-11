@@ -102,6 +102,7 @@ button,input,select{font:inherit;color:inherit}
 .leg.mid .bar:after{width:8px;height:8px;left:7px;top:8px;transform:translate(-50%,-50%);border:0;background:var(--c,#999);box-shadow:0 0 0 2px var(--panel)}
 .leg.mid .bar:before{top:-6px}
 .next{color:var(--muted);font-size:12px}
+.skipnote{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0 2px;font-size:12px;color:var(--warn)}
 .more{display:flex;gap:6px;justify-content:center;margin:8px 10px}
 .dep{display:flex;align-items:flex-start;gap:8px;padding:8px 14px;border-top:1px solid var(--sep)}
 .dep .chip{margin-top:1px}
@@ -296,8 +297,8 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-11.3";
-const FILEV={data:'dd2e94dff2',hist:'8b4f2de4d2',places:'3ce709a7df',walk:'59d109d1fa',basemap:'3b0fa7241a',basemap_rmc:'334a197442'};   // data files' fingerprints (tools/stamp.py)
+const APP_VERSION="2026-12-11.4";
+const FILEV={data:'146d0b6190',hist:'8b4f2de4d2',places:'3ce709a7df',walk:'59d109d1fa',basemap:'3b0fa7241a',basemap_rmc:'334a197442'};   // data files' fingerprints (tools/stamp.py)
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -313,7 +314,7 @@ const PT={
  'number not found, showing near nº {n}':'número não encontrado, mostrando perto do nº {n}','near nº {n}':'perto do nº {n}','position estimated':'posição estimada','exact address':'endereço exato','street':'rua','Neighbourhood':'Bairro','{d} away':'a {d}',
  'New Year':'Confraternização Universal','Labour Day':'Dia do Trabalho','Independence Day':'Independência','Christmas':'Natal','Good Friday':'Sexta-feira Santa','Carnival':'Carnaval',
  'Holiday ({h}) – Sunday timetable':'Feriado ({h}) – horário de domingo','Sunday timetable':'Horário de domingo','Saturday timetable':'Horário de sábado','Weekday timetable':'Horário de dia útil',
- 'Start here':'Sair daqui','Go here':'Ir para cá','Nearby stops':'Pontos próximos','Near {s}':'Perto de {s}','Point on map':'Ponto no mapa',
+ 'Start here':'Sair daqui','Not stopping here for now (detour):':'Não param aqui por enquanto (desvio):','Go here':'Ir para cá','Nearby stops':'Pontos próximos','Near {s}':'Perto de {s}','Point on map':'Ponto no mapa',
  'Tap the map to set your start':'Toque no mapa para definir a origem','Tap the map to set your destination':'Toque no mapa para definir o destino',
  'From your device':'Do seu aparelho','Set on this device · tap ◎ on the map to change':'Definida neste aparelho · toque em ◎ no mapa para mudar','Tap the map once to set where you are':'Toque no mapa uma vez para marcar onde você está',
  '+{n} more line':'+{n} linha','+{n} more lines':'+{n} linhas','Nothing found. Check the spelling, or tap Map.':'Nada encontrado. Confira a grafia ou escolha no mapa.',
@@ -442,7 +443,7 @@ function prevDate(ds){ const [y,m,d]=ds.split('-').map(Number); const t=new Date
 
 /* ================= data ================= */
 let D=null;              // raw
-let addrIdx, stopGroup, N=0, SX, SY, SLAT, SLON, SNAME, stopPats, foot, searchIdx;
+let addrIdx, stopGroup, N=0, SX, SY, SLAT, SLON, SNAME, stopPats, foot, searchIdx; const skipAt=new Map();
 const LAT0=-25.4296, LON0=-49.2713, KX=111320*Math.cos(LAT0*Math.PI/180), KY=110540;
 const WALK=1.25;         // m/s ≈ 4.5 km/h, an average adult pace on city sidewalks
 const DETOUR=1.3;
@@ -472,7 +473,10 @@ async function loadData(){
   stopPats=Array.from({length:N},()=>[]);
   D.pats.forEach((P,pi)=>{
     P.route=P[0]; P.head=P[1]; P.stops=P[2]; P.path=P[6]||null; P.sidx=P[7]||null; const cum=P[3], anc=P[4], tt=P[5]; const L=P.stops.length, A=anc.length;
-    P.stops.forEach((s,pos)=>{ if(pos<L-1) stopPats[s].push(pi,pos); });
+    /* stops the buses have not passed in the last days (a detour for road works, tools/netpaths.py): never boarded or
+       left at, and the stop says so */
+    P.sk=null; if(P[8]&&P[8].length){ P.sk=new Uint8Array(L); for(const k of P[8]){ P.sk[k]=1; const s=P.stops[k]; (skipAt.get(s)||skipAt.set(s,new Set()).get(s)).add(P.route); } }
+    P.stops.forEach((s,pos)=>{ if(pos<L-1 && !(P.sk&&P.sk[pos])) stopPats[s].push(pi,pos); });
     // segment + fraction of each stop between timing anchors (by distance along the route)
     const seg=new Int32Array(L), fr=new Float32Array(L);
     for(let pos=0,k=0;pos<L;pos++){ while(k<A-2 && pos>anc[k+1]) k++; seg[pos]=k; const d0=cum[anc[k]], d1=cum[anc[k+1]]; fr[pos]=d1>d0? Math.min(1,Math.max(0,(cum[pos]-d0)/(d1-d0))) : (pos>=anc[k+1]?1:0); }
@@ -556,6 +560,7 @@ function raptor(orig, dest, t0, day, maxRides=5, banned=null){
       let trip=-1, bpos=-1; const S=P.stops;
       for(let pos=pos0;pos<S.length;pos++){
         const s=S[pos];
+        if(P.sk&&P.sk[pos]) continue;   // the bus does not stop here for now
         if(trip>=0){ const t=tripTime(P,day,trip,pos); if(t<best[s] && t<bestDest){ arr[s]=t; best[s]=t; lwN[s]=0; rrN[s]=P.route; par.set(s,{k:'ride',p,trip,from:bpos,to:pos}); newly.add(s);} }
         if(pos<S.length-1 && prev[s]<INF && (trip<0 || ready(s,P.route)<=tripTime(P,day,trip,pos))){
           const nt=earliestTrip(P,day,pos,ready(s,P.route));
@@ -1160,7 +1165,7 @@ function drawItin(){ const hasItin=state.sel>=0;
         const S=D.pats[l.p].stops, col=routeColor(D.pats[l.p].route), rr=view.s>0.6?5:4.2;
         const li=it.legs.indexOf(l); let nx=null; for(let j=li+1;j<it.legs.length;j++){ const m=it.legs[j]; if(m.type==='walk'&&m.hide)continue; nx=m; break; }
         const contNext=!!(nx&&nx.type==='ride'&&nx.cont);
-        for(let pos=(l.cont?l.fromPos:l.fromPos+1);pos<(contNext?l.toPos+1:l.toPos);pos++){ const [mx,my]=markerPos(S[pos]); const [px,py]=w2s(mx,my); if(px<-10||px>W+10||py<-10||py>H+10)continue;
+        for(let pos=(l.cont?l.fromPos:l.fromPos+1);pos<(contNext?l.toPos+1:l.toPos);pos++){ if(D.pats[l.p].sk&&D.pats[l.p].sk[pos]) continue; const [mx,my]=markerPos(S[pos]); const [px,py]=w2s(mx,my); if(px<-10||px>W+10||py<-10||py>H+10)continue;
           ctx.fillStyle='#fff'; ctx.strokeStyle=col; ctx.lineWidth=2.2; ctx.beginPath(); ctx.arc(px,py,rr,0,7); ctx.fill(); ctx.stroke(); }
         const ends=[]; if(!l.cont) ends.push(pts[0]); if(!contNext) ends.push(pts[pts.length-1]);
         for(const [x,y] of ends){ const [px,py]=w2s(x,y); ctx.fillStyle=MS.stopFill; ctx.strokeStyle=MS.ink; ctx.lineWidth=2.5; ctx.beginPath(); ctx.arc(px,py,6.5,0,7); ctx.fill(); ctx.stroke(); } }
@@ -1307,10 +1312,11 @@ function rr_(x,y,w,hh,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+
 const boxHits=[]; const _pp=new Map(); const _pl=new Map();
 const FADE=0.14;   // same faintness as the non-highlighted lines
 function selStops(){ const S=state.stopSel;
-  if((!S||!S.routes) && state.sel>=0 && state.itins[state.sel]){ const set=new Set(); for(const l of state.itins[state.sel].legs){ if(l.type!=='ride')continue; const st=D.pats[l.p].stops; for(let p=l.fromPos;p<=l.toPos;p++) set.add(st[p]); } return set; }
+  if((!S||!S.routes) && state.sel>=0 && state.itins[state.sel]){ const set=new Set(); for(const l of state.itins[state.sel].legs){ if(l.type!=='ride')continue; const P=D.pats[l.p], st=P.stops; for(let p=l.fromPos;p<=l.toPos;p++) if(!(P.sk&&P.sk[p])) set.add(st[p]); } return set; }
   if(!S||!S.routes)return null; const set=new Set();
-  if(S.pats){ for(const pi of S.pats) for(const s of D.pats[pi].stops) set.add(s); }
-  else { D.pats.forEach(P=>{ if(S.routes.has(P.route)) for(const s of P.stops) set.add(s); }); }
+  const add=P=>P.stops.forEach((s,k)=>{ if(!(P.sk&&P.sk[k])) set.add(s); });
+  if(S.pats){ for(const pi of S.pats) add(D.pats[pi]); }
+  else { D.pats.forEach(P=>{ if(S.routes.has(P.route)) add(P); }); }
   return set; }
 function patLine(pi){ let l=_pl.get(pi); if(l)return l; const P=D.pats[pi]; if(CH&&P.path){ l=patPts(P,0,P.stops.length-1); if(l.length>1){ _pl.set(pi,l); return l; } } const pts=P.stops.map(s=>[SX[s],SY[s]]); l=snapToShape(P.route,pts)||pts; _pl.set(pi,l); return l; }
 function drawChevrons(line,wd,col){ ctx.setTransform(DPR,0,0,DPR,0,0); const step=110; let acc=step/2; const ink=col&&lum(col)>0.62?'#1b1f1d':'#fff'; const hw=wd+5;
@@ -1701,7 +1707,7 @@ function legsHTML(it){
       // this ride plus any "same bus continues" segments that follow it
       const segs=[l]; for(let j=i+1;j<L.length;j++){ const m=L[j]; if(m.type==='walk'&&m.hide) continue; if(m.type==='ride'&&m.cont){ segs.push(m); continue; } break; }
       const P=D.pats[l.p], r=D.routes[P.route], last=segs[segs.length-1], PL=D.pats[last.p];
-      const mids=[]; segs.forEach((sg,k)=>{ const Q=D.pats[sg.p]; for(let pos=sg.fromPos+1;pos<=sg.toPos;pos++){ const s=Q.stops[pos]; if(sg===last&&pos===sg.toPos) continue;
+      const mids=[]; segs.forEach((sg,k)=>{ const Q=D.pats[sg.p]; for(let pos=sg.fromPos+1;pos<=sg.toPos;pos++){ const s=Q.stops[pos]; if(sg===last&&pos===sg.toPos) continue; if(Q.sk&&Q.sk[pos]) continue;   // not stopping there (detour)
           if(mids.length&&SNAME[mids[mids.length-1].s]===SNAME[s]) continue; mids.push({s,t:tripTime(Q,sg.day,sg.trip,pos)}); } });
       const n=mids.length+1, dur=Math.round((last.arr-l.dep)/60);
       const others=nextTrips(P,l.day,l.fromPos,tripTime(P,l.day,l.trip,l.fromPos)+60,3).map(fmt).join(', ');   // in the trip's own clock (after midnight = 24:xx)
@@ -2073,7 +2079,10 @@ function openStop(s,all,only,pats){
     return `<div class="lines">${list.map((e,n)=>`<span class="lpick" data-n="${n}">${lineChip(e.ri)}<span class="lname">${esc(D.routes[e.ri][1])} <span style="color:var(--muted)">→ ${esc(e.head)}</span></span></span>`).join('')}</div>`+(platform?`<div class="next"><a href="#" id="allPl" style="color:var(--accent)">${tr('show all platforms')}</a></div>`:'');
   };
   const pickList=only!=null?null:(()=>{ const ents=platform?stopEntries(tapped):[].concat(...stops.map(st=>stopEntries(st).map(e=>({...e,st})))); const seen=new Set(); return ents.filter(e=>{ const k=e.ri+':'+e.pats[0]; if(seen.has(k))return false; seen.add(k); return true; }); })();
-  b.innerHTML=`<div class="stophead"><h3>${esc(name)}</h3>${headerLines()}<div class="next">${dayType(q.date).label} · ${tr('from {t}',{t:fmt(t)})}</div><div class="row"><button class="btn ghost" id="sf">${tr('Start here')}</button><button class="btn ghost" id="st">${tr('Go here')}</button></div></div>`+
+  // lines that pass here on paper but have not stopped here in the last days (a detour)
+  const skipR=new Set(); for(const st of state.stopSel.stops) for(const ri of (skipAt.get(st)||[])) if(!routes.has(ri)&&(only==null||ri===only)) skipR.add(ri);
+  const skipNote=skipR.size?`<div class="skipnote">${tr('Not stopping here for now (detour):')} ${[...skipR].map(lineChip).join(' ')}</div>`:'';
+  b.innerHTML=`<div class="stophead"><h3>${esc(name)}</h3>${headerLines()}${skipNote}<div class="next">${dayType(q.date).label} · ${tr('from {t}',{t:fmt(t)})}</div><div class="row"><button class="btn ghost" id="sf">${tr('Start here')}</button><button class="btn ghost" id="st">${tr('Go here')}</button></div></div>`+
     (deps.length? deps.slice(0,30).map((d,k)=>{ const sc=`${Math.round((d.t-t)/60)} min`; const lv=state.stopSel.deps?liveDep(k):''; return `<div class="dep">${lineChip(d.P.route)}<span class="h">${esc(D.routes[d.P.route][1])}<small>→ ${esc(d.P.head)}</small></span><span class="w">${fmt(d.t)}</span><span class="in${lv?' islive':''}" data-dep="${k}" data-sched="${sc}">${lv||sc}</span></div>`; }).join('') : `<div class="msg">${tr('No more scheduled buses at this stop today.')}</div>`);
   const pt={x:SX[s],y:SY[s],label:name};
   if($('clrLn')) $('clrLn').onclick=()=>openStop(tapped);
