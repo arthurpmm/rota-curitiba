@@ -98,12 +98,17 @@ def main():
     histf = os.path.join(ROOT, "hist.json"); hist_new = False
     try:
         if os.environ.get("SKIP_HIST"): raise RuntimeError("skipped (SKIP_HIST)")
-        logs = []; day = datetime.datetime.strptime(pref, "%Y_%m_%d").date()
-        for back in range(0, 24):
-            if len(logs) >= 15: break
-            dd = (day - datetime.timedelta(days=back)).strftime("%Y_%m_%d"); p = os.path.join(raw, f"{dd}_veiculos.json.xz")
-            try: fetch(BASE + f"{dd}_veiculos.json.xz", p); logs.append(p)
+        # the last 10 weekdays, and 6 Saturdays and 6 Sundays/holidays (fewer buses: more days for steady times); a file
+        # named YYYY_MM_DD holds the GPS of the day before
+        sys.path.insert(0, TOOLS); import hist as H
+        logs = []; want = {"u": 10, "s": 6, "d": 6}; day = datetime.datetime.strptime(pref, "%Y_%m_%d").date()
+        for back in range(0, 50):
+            f = day - datetime.timedelta(days=back); k = H.daykind(f - datetime.timedelta(days=1))
+            if want[k] <= 0: continue
+            dd = f.strftime("%Y_%m_%d"); p = os.path.join(raw, f"{dd}_veiculos.json.xz")
+            try: fetch(BASE + f"{dd}_veiculos.json.xz", p); logs.append(p); want[k] -= 1
             except Exception: pass
+            if not any(want.values()): break
         if len(logs) >= 5:
             hout = os.path.join(tmp, "hist.json"); run(os.path.join(TOOLS, "hist.py"), out, hout, *logs)
             old_h = open(histf, encoding="utf-8").read() if os.path.exists(histf) else ""

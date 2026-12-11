@@ -296,7 +296,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-11.1";
+const APP_VERSION="2026-12-11.2";
 const FILEV={data:'dd2e94dff2',hist:'271d4a6e1b',places:'3ce709a7df',walk:'59d109d1fa',basemap:'3b0fa7241a',basemap_rmc:'334a197442'};   // data files' fingerprints (tools/stamp.py)
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
@@ -908,18 +908,22 @@ function iconSVG(k,size=22){ return `<span class="ico" style="background:${ICON_
 // when an area is crowded, show what people look for most first
 const PRIO={restaurant:1,fastfood:1,cafe:1,bar:1,bakery:1,supermarket:1,pharmacy:1,hospital:1,mall:1,market:2,museum:2,sight:2,park:2,hotel:2,university:2,school:3,bank:3,fuel:3,culture:3,library:3,gym:3,sport:3,clinic:4,shop:4,worship:4,public:4,pet:5,beauty:5,bike:5,car:6,office:7,service:7,place:8};
 let PL=[], placeGrid=null; const placeHits=[];
+/* places (13 MB) are loaded only when needed — a search, zooming in close, or once the phone is idle — so the bus data,
+   map and live buses come first */
+let placesP=null; const needPlaces=()=>placesP||(placesP=loadPlaces());
 async function loadPlaces(){ try{ const r=await fetch('places.json?v='+(FILEV.places||APP_VERSION)); if(!r.ok) return; const a=await r.json();
   PL=a.map(([name,cat,x,y,detail])=>{ const c=pcat(cat); return {name,cat,x,y,detail,n:norm(name),k:norm(c.l+' '+c.k+' '+(detail||''))}; });
   if(addrIdx) addrIdx.pois=PL;
   placeGrid=new Map(); PL.forEach((p,i)=>{ const k=Math.floor(p.x/300)+','+Math.floor(p.y/300); let g=placeGrid.get(k); if(!g) placeGrid.set(k,g=[]); g.push(i); });
   for(const g of placeGrid.values()) g.sort((a,b)=>(PRIO[PL[a].cat]||8)-(PRIO[PL[b].cat]||8));
-  draw(); }catch(e){ console.warn('places',e); } }
+  draw(); const a2=document.activeElement; if(a2&&a2.tagName==='INPUT'&&a2.value.trim()) a2.dispatchEvent(new Event('input'));   // results typed before they arrived
+  }catch(e){ console.warn('places',e); } }
 /* stop boxes are drawn after places; places keep clear of where they were last drawn (converted to the current view) */
 let stopBoxes=null;
 function stopBoxRects(){ if(!stopBoxes) return []; const {b,s:s0,x:x0,y:y0}=stopBoxes, k=view.s/s0;
   return b.map(([a,c,d,e])=>{ const f=(sx,sy)=>[((sx-W/2)/s0+x0-view.x)*view.s+W/2, (view.y-(y0-(sy-H/2)/s0))*view.s+H/2]; const [p,q]=f(a,c),[r,t]=f(d,e); return [p,q,r,t]; }); }
 function drawPlaces(){
-  placeHits.length=0; if(!placeGrid||view.s<1.3) return;
+  placeHits.length=0; if(view.s>=1.1) needPlaces(); if(!placeGrid||view.s<1.3) return;
   const SB=stopBoxRects(), under=(a,b,c,d)=>SB.some(o=>a<o[2]&&c>o[0]&&b<o[3]&&d>o[1]);
   const [x0,y1]=s2w(0,0), [x1,y0]=s2w(W,H); const hl=selStops(); const occ=new Set(); const cell=view.s<2?72:view.s<3?44:24; let drawn=0;
   const vis=[]; for(let gx=Math.floor(x0/300);gx<=Math.floor(x1/300);gx++) for(let gy=Math.floor(y0/300);gy<=Math.floor(y1/300);gy++){ const g=placeGrid.get(gx+','+gy); if(g) for(const i of g) vis.push(i); }
@@ -2132,7 +2136,9 @@ setTimeout(checkUpdate,1500); document.addEventListener('visibilitychange',()=>{
 (async()=>{
   try{ await loadData(); }catch(e){ $('loadmsg').textContent=tr('Could not load the bus data ({e}).',{e:e.message}); return; }
   $('loading').classList.add('hide'); initTime(); resize(); updSeg();
-  loadPlaces(); loadBasemap().then(loadWalk);
+  loadBasemap().then(loadWalk);
+  document.addEventListener('focusin',e=>{ if(e.target.tagName==='INPUT') needPlaces(); });
+  setTimeout(()=>window.requestIdleCallback?requestIdleCallback(needPlaces,{timeout:6000}):needPlaces(),8000);
   /* lay out the side-by-side bus lanes for the usual zoom levels while the phone is idle, so the first zoom in doesn't stall */
   { const warm=[[0,-6],[0,-5],[1,-5],[1,-4],[1,-3],[1,-2],[2,-2],[2,-1],[2,0],[2,1],[2,2],[2,3]]; const next=()=>{ const w=warm.shift(); if(!w||!CH) return; netPathsAt(w[1],w[0]);   // [detail level, zoom bucket]
       if(warm.length) (window.requestIdleCallback?requestIdleCallback(next,{timeout:4000}):setTimeout(next,400)); };

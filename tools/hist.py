@@ -17,6 +17,17 @@ KX, KY = 111320*math.cos(math.radians(LAT0)), 110540
 CH = 6                       # stops per traffic chunk
 MINTRIPS = 3                 # trips needed for an hour's factors
 
+# URBS runs the Sunday timetable on holidays (same list as the app's holidayName)
+FIXED_HOL = {"01-01", "04-21", "05-01", "09-07", "09-08", "10-12", "11-02", "11-15", "11-20", "12-25"}
+def easter(y):
+    a = y % 19; b, c = divmod(y, 100); d, e = divmod(b, 4); f = (b + 8) // 25; g = (b - f + 1) // 3
+    h = (19*a + b - d - g + 15) % 30; i, k = divmod(c, 4); l = (32 + 2*e + 2*i - h - k) % 7; m = (a + 11*h + 22*l) // 451
+    mo, da = divmod(h + l - 7*m + 114, 31); return datetime.date(y, mo, da + 1)
+def daykind(date):
+    """'u' weekday, 's' Saturday, 'd' Sunday or holiday"""
+    if date.strftime("%m-%d") in FIXED_HOL or (date - easter(date.year)).days in (-47, -2, 60): return "d"
+    return "u" if date.weekday() < 5 else "s" if date.weekday() == 5 else "d"
+
 def load_day(path, tmp):
     """-> (date, rows sorted by vehicle, line, time) with local seconds since the epoch"""
     js = os.path.join(tmp, "v.json")
@@ -55,6 +66,8 @@ def proj(path, x, y, a, b):
         if best is None or d < best[2]: best = (i, cum[i]+t*(cum[i+1]-cum[i]), d)
     return best
 
+OFF_S, OFF_M = 600, 900
+
 def trips(path, track, start):
     """one bus's track [(t, x, y)] along a pattern's street path -> list of per-stop passage times (None if unknown)"""
     pts, cum, sd = path; n = len(sd); out = []; cur = None
@@ -68,13 +81,17 @@ def trips(path, track, start):
             continue
         seg, s0, ps, lt, nk = cur
         if t - lt > 600: done(cur); cur = begin(t) if at0 else None; continue          # GPS gap
-        r = proj(path, x, y, bisect.bisect_left(cum, s0-300)-1, bisect.bisect_right(cum, s0+900)+1)   # from a little behind to 900 m ahead
+        r = proj(path, x, y, bisect.bisect_left(cum, s0-300)-1, bisect.bisect_right(cum, s0+max(900, 15*(t-lt)))+1)   # from a little behind to 900 m ahead (more after a gap: up to 54 km/h)
         if r is None or r[2] > 80:
-            if t - lt > 240: done(cur); cur = None                    # off this pattern for long
+            # off the drawn path: often a detour where the drawn streets differ from the road the bus takes. Keep the trip
+            # while the bus stays within a few hundred metres and comes back further along (stops in between interpolated)
+            if t - lt > OFF_S or (r is not None and r[2] > OFF_M): done(cur); cur = None
             continue
         i, s, _ = r
-        if s < s0 - 250:                                              # went backwards: a new trip, or not this pattern
-            done(cur); cur = begin(t) if at0 else None
+        if s < s0 - 250:
+            # backwards: back at the start = a new trip; far back = not this pattern; a little = a loop inside a terminal
+            # on the way, or GPS jitter: ignore
+            if at0 or s < s0 - 1500: done(cur); cur = begin(t) if at0 else None
             continue
         if s > s0:
             while nk < n and sd[nk] - (80 if nk == n-1 else 0) <= s:   # the last stop: buses park short of the path's end
@@ -145,7 +162,7 @@ def build(D, days):
     segs = collections.defaultdict(lambda: collections.defaultdict(list))   # pi -> k -> [sec] (weekdays)
     segall = collections.defaultdict(lambda: collections.defaultdict(list))
     for date, res in days:
-        wk = date.weekday() < 5
+        wk = daykind(date) == "u"
         for pi, L in res.items():
             for ps in L:
                 for k in range(len(ps)-1):
@@ -167,7 +184,7 @@ def build(D, days):
         for dtk in "usd":
             byh = collections.defaultdict(lambda: collections.defaultdict(list))   # hour -> chunk -> [ratio]
             for date, res in days:
-                wd = date.weekday(); k_ = "u" if wd < 5 else "s" if wd == 5 else "d"
+                k_ = daykind(date)
                 if k_ != dtk: continue
                 for ps in res.get(pi, ()):
                     for c in range(0, L-1, CH):
