@@ -121,6 +121,7 @@ def main():
     ver = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d") + ".u"
     h = re.sub(r'const APP_VERSION="[^"]+";', f'const APP_VERSION="{ver}";', h)
     open(idx, "w", encoding="utf-8").write(h)
+    sys.path.insert(0, TOOLS); import stamp; stamp.stamp()     # fingerprints of the data files that changed
     rd = os.path.join(ROOT, "README.md")
     if os.path.exists(rd):
         t = open(rd, encoding="utf-8").read()

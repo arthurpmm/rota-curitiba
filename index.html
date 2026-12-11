@@ -297,7 +297,8 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-10.5";
+const APP_VERSION="2026-12-10.6";
+const FILEV={data:'dd2e94dff2',hist:'271d4a6e1b',places:'3ce709a7df',walk:'59d109d1fa',basemap:'3b0fa7241a',basemap_rmc:'334a197442'};   // data files' fingerprints (tools/stamp.py)
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
 const TZ = 'America/Sao_Paulo';
@@ -405,11 +406,13 @@ function addrSearch(q){
     return {label, sub:[o.st.bairro, o.num!=null?(g.far?tr('near nº {n}',{n:g.near}):''):tr('street')].filter(Boolean).join(' · '), x:g.x,y:g.y, kind:'addr', sc:o.num!=null?-3:Math.min(0.5,o.sc+0.4)}; });   // keeps the street order (closest of same-named streets first)
   if(!m && qn.length>=3){
     for(const b of addrIdx.bairros) if(ws.every(w=>b.n.includes(w))) res.push({label:b.name,sub:tr('Neighbourhood'),x:b.x,y:b.y,kind:'bairro',sc:b.n.startsWith(qn)?-2.5:0.2});
+    /* score the matches cheaply, and build the shown entries only for the 15 best (thousands of places match "rua") */
     const pr=[];
     for(const p of addrIdx.pois){ const byName=ws.every(w=>p.n.includes(w)); const byCat=!byName&&ws.every(w=>p.k.includes(w)||p.n.includes(w)); if(!byName&&!byCat) continue;
-      const dist=Math.hypot(p.x-ref.x,p.y-ref.y); pr.push({label:p.name,sub:pcat(p.cat).l+(p.detail?' · '+p.detail:'')+' · '+tr('{d} away',{d:dist<1000?Math.round(dist/10)*10+' m':(dist/1000).toFixed(1)+' km'}),x:p.x,y:p.y,kind:'poi',icon:iconSVG(iconKey(p.cat)),
-        sc:(byName?(p.n.startsWith(qn)?-1:0.1):0.35)+Math.min(dist,20000)/40000-(byName&&p.n===qn?(p.detail==='Município'?3:0.3):0)}); }   // a city by its name comes first
-    pr.sort((a,b)=>a.sc-b.sc); res.push(...pr.slice(0,15));
+      const dist=Math.hypot(p.x-ref.x,p.y-ref.y);
+      pr.push({p,dist,sc:(byName?(p.n.startsWith(qn)?-1:0.1):0.35)+Math.min(dist,20000)/40000-(byName&&p.n===qn?(p.detail==='Município'?3:0.3):0)}); }   // a city by its name comes first
+    pr.sort((a,b)=>a.sc-b.sc);
+    for(const {p,dist,sc} of pr.slice(0,15)) res.push({label:p.name,sub:pcat(p.cat).l+(p.detail?' · '+p.detail:'')+' · '+tr('{d} away',{d:dist<1000?Math.round(dist/10)*10+' m':(dist/1000).toFixed(1)+' km'}),x:p.x,y:p.y,kind:'poi',icon:iconSVG(iconKey(p.cat)),sc});
   }
   return res;
 }
@@ -459,8 +462,8 @@ function walkSec(d){ return Math.round(walkSec0(d)*WF()); }            // straig
 function streetSec(m){ return Math.round(streetSec0(m)*WF()); }   // street distance + ~15 s per 250 m for crossings and lights
 
 async function loadData(){
-  const hq = fetch('hist.json?v='+APP_VERSION).then(r=>r.ok?r.json():null).catch(()=>null);   // measured travel times, see histTravel
-  const r = await fetch('data.json?v='+APP_VERSION); if(!r.ok) throw new Error('data.json '+r.status);
+  const hq = fetch('hist.json?v='+(FILEV.hist||APP_VERSION)).then(r=>r.ok?r.json():null).catch(()=>null);   // measured travel times, see histTravel
+  const r = await fetch('data.json?v='+(FILEV.data||APP_VERSION)); if(!r.ok) throw new Error('data.json '+r.status);
   D = await r.json();
   try{ const h=await hq; if(h) HIST=h; }catch(e){}
   const st=D.stops; N=st.n.length;
@@ -773,17 +776,28 @@ function patTopo(key,pats){ let t=_topo.get(key); if(t) return t; const ch=new S
 // one Path2D per item: its streets moved into their lane and trimmed, plus short diagonal links between them
 function lanePaths(items,offOf,trimW){
   return items.map((it,j)=>{ const p=new Path2D(), T=patTopo(it.tk,it.pats), segs=new Map(), full=new Map();
+    /* the same, cut into 1 km squares (p.parts), so the full map only strokes the pieces near the screen */
+    const parts=new Map(), part=(x,y)=>{ const key=Math.floor(x/1000)+','+Math.floor(y/1000); let q=parts.get(key); if(!q) parts.set(key,q={p:new Path2D(),x0:1e9,y0:1e9,x1:-1e9,y1:-1e9}); return q; },
+      grow=(q,x,y)=>{ if(x<q.x0)q.x0=x; if(x>q.x1)q.x1=x; if(y<q.y0)q.y0=y; if(y>q.y1)q.y1=y; };
     /* only ends that lead on into another street of this line are pulled back for the bend; an end where the line stops or
        leaves the bundle runs right to the junction, so it leaves no hole */
     const linked=T.lend||(T.lend=(()=>{ const m=new Set(); for(let i=0;i<T.links.length;i+=2){ const r1=T.links[i], r2=T.links[i+1]; m.add((Math.abs(r1)-1)*2+(r1>0?1:0)); m.add((Math.abs(r2)-1)*2+(r2>0?0:1)); } return m; })());
-    for(const k of T.chains){ const o=offsetLine(CH[k],offOf(j,k)), pts=trimEnds(o,linked.has(k*2)?trimW:0,linked.has(k*2+1)?trimW:0); full.set(k,o); segs.set(k,pts); p.moveTo(pts[0][0],-pts[0][1]); for(let i=1;i<pts.length;i++) p.lineTo(pts[i][0],-pts[i][1]); }
+    for(const k of T.chains){ const o=offsetLine(CH[k],offOf(j,k)), pts=trimEnds(o,linked.has(k*2)?trimW:0,linked.has(k*2+1)?trimW:0); full.set(k,o); segs.set(k,pts); p.moveTo(pts[0][0],-pts[0][1]); for(let i=1;i<pts.length;i++) p.lineTo(pts[i][0],-pts[i][1]);
+      const q=part(pts[0][0],pts[0][1]); q.p.moveTo(pts[0][0],-pts[0][1]); grow(q,pts[0][0],pts[0][1]); for(let i=1;i<pts.length;i++){ q.p.lineTo(pts[i][0],-pts[i][1]); grow(q,pts[i][0],pts[i][1]); } }
     if(trimW) for(let i=0;i<T.links.length;i+=2){ const r1=T.links[i], r2=T.links[i+1], k1=Math.abs(r1)-1, k2=Math.abs(r2)-1; const a=segs.get(k1), b=segs.get(k2); if(!a||!b) continue;
       const e=r1>0?a[a.length-1]:a[0], st=r2>0?b[0]:b[b.length-1];
       // bend through the junction: the control point is where the two lanes would meet
       const fa=full.get(k1), fb=full.get(k2), ca=r1>0?fa[fa.length-1]:fa[0], cb=r2>0?fb[0]:fb[fb.length-1];
-      p.moveTo(e[0],-e[1]); p.quadraticCurveTo((ca[0]+cb[0])/2,-(ca[1]+cb[1])/2,st[0],-st[1]); }
+      p.moveTo(e[0],-e[1]); p.quadraticCurveTo((ca[0]+cb[0])/2,-(ca[1]+cb[1])/2,st[0],-st[1]);
+      const q=part(e[0],e[1]); q.p.moveTo(e[0],-e[1]); q.p.quadraticCurveTo((ca[0]+cb[0])/2,-(ca[1]+cb[1])/2,st[0],-st[1]); grow(q,e[0],e[1]); grow(q,st[0],st[1]); }
+    p.parts=[...parts.values()];
     return p; }); }
 const _netCache=new Map(); let _netPending=null, _netLay=null;
+// a line's extent on the map (+60 m for the side-by-side lanes), to skip drawing lines that are off screen
+const _rbox=new Map();
+function routeBox(ri){ let b=_rbox.get(ri); if(b!==undefined) return b; b=null;
+  const ch=CH&&routeChains.get(ri); if(ch){ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(const k of ch.keys()) for(const [x,y] of CH[k]){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; } if(x0<=x1) b=[x0-60,y0-60,x1+60,y1+60]; }
+  _rbox.set(ri,b); return b; }
 // while zooming, keep showing the nearest ready zoom level and build the exact one when the browser is idle
 /* importance by zoom: far out only the rapid network, then the trunk lines, then every line (as Apple Maps and Transit do) */
 const TIER_CATS=[new Set(['EXPRESSO','LIGEIRÃO','INTERBAIRROS','LINHA DIRETA']), new Set(['EXPRESSO','LIGEIRÃO','INTERBAIRROS','LINHA DIRETA','TRONCAL','CONVENCIONAL','JARDINEIRA','METROPOLITANA'])];
@@ -802,7 +816,7 @@ function netPathsAt(bk,t=2){ const key=t+'|'+(bk==null?'c':bk); let r=_netCache.
   const paths=lanePaths(ris.map(ri=>({tk:'r'+ri,pats:routePats(ri)})),(j,k)=>(idx.get(ris[j]*100000+k)||0)*unit[k], bk==null?0:12/s);
   const order=c=>({EXPRESSO:9,'LIGEIRÃO':8,LIGEIRINHO:7,INTERBAIRROS:6,TRONCAL:5}[c]||1);
   r=ris.map((ri,j)=>({ri,p:paths[j],cat:D.routes[ri][3]})).sort((a,b)=>order(a.cat)-order(b.cat));
-  if(_netCache.size>12) _netCache.delete(_netCache.keys().next().value); _netCache.set(key,r); return r; }
+  if(_netCache.size>16) _netCache.delete(_netCache.keys().next().value); _netCache.set(key,r); return r; }
 // selected lines or directions, with lanes among themselves only; wpx = line width on screen
 const _selCache=new Map();
 function selPaths(items,wpx){ // items: [{id, ri, chains: Map(chain -> sign), pats:[pi...]}]
@@ -895,7 +909,7 @@ function iconSVG(k,size=22){ return `<span class="ico" style="background:${ICON_
 // when an area is crowded, show what people look for most first
 const PRIO={restaurant:1,fastfood:1,cafe:1,bar:1,bakery:1,supermarket:1,pharmacy:1,hospital:1,mall:1,market:2,museum:2,sight:2,park:2,hotel:2,university:2,school:3,bank:3,fuel:3,culture:3,library:3,gym:3,sport:3,clinic:4,shop:4,worship:4,public:4,pet:5,beauty:5,bike:5,car:6,office:7,service:7,place:8};
 let PL=[], placeGrid=null; const placeHits=[];
-async function loadPlaces(){ try{ const r=await fetch('places.json?v='+APP_VERSION); if(!r.ok) return; const a=await r.json();
+async function loadPlaces(){ try{ const r=await fetch('places.json?v='+(FILEV.places||APP_VERSION)); if(!r.ok) return; const a=await r.json();
   PL=a.map(([name,cat,x,y,detail])=>{ const c=pcat(cat); return {name,cat,x,y,detail,n:norm(name),k:norm(c.l+' '+c.k+' '+(detail||''))}; });
   if(addrIdx) addrIdx.pois=PL;
   placeGrid=new Map(); PL.forEach((p,i)=>{ const k=Math.floor(p.x/300)+','+Math.floor(p.y/300); let g=placeGrid.get(k); if(!g) placeGrid.set(k,g=[]); g.push(i); });
@@ -945,7 +959,7 @@ function openPlace(i){
 /* ---- walking directions on the OpenStreetMap street graph ---- */
 let WG=null;
 async function loadWalk(){
-  try{ const r=await fetch('walk.json?v='+APP_VERSION); if(!r.ok) return; const j=await r.json();
+  try{ const r=await fetch('walk.json?v='+(FILEV.walk||APP_VERSION)); if(!r.ok) return; const j=await r.json();
     const nN=j.n.length/2, X=new Float32Array(nN), Y=new Float32Array(nN); for(let i=0;i<nN;i++){ X[i]=j.n[2*i]; Y[i]=j.n[2*i+1]; }
     const nE=j.e.length/3, EA=new Int32Array(nE), EB=new Int32Array(nE), EL=new Float32Array(nE), CF=new Float32Array(nE), CB=new Float32Array(nE); for(let i=0;i<nE;i++){ EA[i]=j.e[3*i]; EB[i]=j.e[3*i+1]; EL[i]=Math.max(1,j.e[3*i+2]); CF[i]=j.c?j.c[2*i]:EL[i]; CB[i]=j.c?j.c[2*i+1]:EL[i]; }   // CF/CB: walking cost a→b / b→a in flat metres (slopes, stairs)
     // full geometry of each edge (a ... b) for snapping and drawing
@@ -1023,21 +1037,25 @@ function refineFootpaths(){ let i=0; const step=()=>{ const t=performance.now();
 /* ---- background map (OpenStreetMap streets, parks, water) ---- */
 let BM=null;
 async function loadBasemap(){
-  try{ const r=await fetch('basemap.json?v='+APP_VERSION); if(!r.ok) return; const j=await r.json();
-    const layers={}; for(const k in j.layers){ const p=new Path2D(); for(const enc of j.layers[k]){ let x=0,y=0; for(let i=0;i<enc.length;i+=2){ x+=enc[i]; y+=enc[i+1]; if(i===0)p.moveTo(x,-y); else p.lineTo(x,-y);} if(+k>=6&&+k!==10) p.closePath(); } layers[k]=p; }
+  try{ const r=await fetch('basemap.json?v='+(FILEV.basemap||APP_VERSION)); if(!r.ok) return; const j=await r.json();
+    /* cut into 1.5 km squares: drawing then only strokes the streets near the screen (one shape for the whole city was
+       stroked in full on every frame, even zoomed in on a few blocks) */
+    const ctiles=bmTiles(j.layers,1500);
     const labels=j.labels.map(([n,x,y,a,L,c])=>({n,x,y,a,L,c})).sort((a,b)=>a.c-b.c||b.L-a.L);
-    BM={layers,labels,tiles:[],towns:[]}; draw(); setTimeout(loadBasemapRMC,400);
+    BM={layers:{10:!!j.layers[10]},labels,ctiles,tiles:[],towns:[]}; draw(); setTimeout(loadBasemapRMC,400);
   }catch(e){ console.warn('basemap',e); }
 }
 /* metropolitan area (outside Curitiba): same layers, cut into 10 km tiles so only what is on screen is drawn */
+function bmTiles(layers,T){ const tiles=new Map();
+  for(const k in layers){ const closed=+k>=6&&+k!==10;
+    for(const enc of layers[k]){ const key=Math.floor(enc[0]/T)+','+Math.floor(enc[1]/T); let t=tiles.get(key); if(!t){ t={x0:Infinity,y0:Infinity,x1:-Infinity,y1:-Infinity,L:{}}; tiles.set(key,t); }
+      const p=t.L[k]||(t.L[k]=new Path2D()); let x=0,y=0;
+      for(let i=0;i<enc.length;i+=2){ x+=enc[i]; y+=enc[i+1]; if(i===0)p.moveTo(x,-y); else p.lineTo(x,-y); if(x<t.x0)t.x0=x; if(x>t.x1)t.x1=x; if(y<t.y0)t.y0=y; if(y>t.y1)t.y1=y; }
+      if(closed) p.closePath(); } }
+  return [...tiles.values()]; }
 async function loadBasemapRMC(){
-  try{ const r=await fetch('basemap_rmc.json?v='+APP_VERSION); if(!r.ok) return; const j=await r.json(); const T=10000, tiles=new Map();
-    for(const k in j.layers){ const closed=+k>=6&&+k!==10;
-      for(const enc of j.layers[k]){ const key=Math.floor(enc[0]/T)+','+Math.floor(enc[1]/T); let t=tiles.get(key); if(!t){ t={x0:Infinity,y0:Infinity,x1:-Infinity,y1:-Infinity,L:{}}; tiles.set(key,t); }
-        const p=t.L[k]||(t.L[k]=new Path2D()); let x=0,y=0;
-        for(let i=0;i<enc.length;i+=2){ x+=enc[i]; y+=enc[i+1]; if(i===0)p.moveTo(x,-y); else p.lineTo(x,-y); if(x<t.x0)t.x0=x; if(x>t.x1)t.x1=x; if(y<t.y0)t.y0=y; if(y>t.y1)t.y1=y; }
-        if(closed) p.closePath(); } }
-    BM.tiles=[...tiles.values()];
+  try{ const r=await fetch('basemap_rmc.json?v='+(FILEV.basemap_rmc||APP_VERSION)); if(!r.ok) return; const j=await r.json();
+    BM.tiles=bmTiles(j.layers,10000);
     BM.labels=BM.labels.concat(j.labels.map(([n,x,y,a,L,c])=>({n,x,y,a,L,c}))).sort((a,b)=>a.c-b.c||b.L-a.L);
     BM.towns=(j.towns||[]).map(([n,x,y,pop])=>({n,x,y,pop})).sort((a,b)=>b.pop-a.pop);
     draw();
@@ -1051,7 +1069,7 @@ let MS=MS_LIGHT;
 function drawBasemap(){
   if(!BM) return;
   const s=view.s;
-  const [vx0,vy1]=s2w(0,0), [vx1,vy0]=s2w(W,H); const Ls=[BM.layers]; for(const t of BM.tiles) if(t.x1>vx0&&t.x0<vx1&&t.y1>vy0&&t.y0<vy1) Ls.push(t.L);
+  const [vx0,vy1]=s2w(0,0), [vx1,vy0]=s2w(W,H); const Ls=[]; for(const T of [BM.ctiles,BM.tiles]) for(const t of T) if(t.x1>vx0&&t.x0<vx1&&t.y1>vy0&&t.y0<vy1) Ls.push(t.L);
   ctx.save(); ctx.translate(W/2,H/2); ctx.scale(s,s); ctx.translate(-view.x,view.y); ctx.lineJoin='round'; ctx.lineCap='round';
   const fill=(k,c)=>{ ctx.fillStyle=c; for(const L of Ls) if(L[k]) ctx.fill(L[k],'evenodd'); };
   fill(9,BMSTYLE.cem); fill(8,BMSTYLE.wood); fill(7,BMSTYLE.park); fill(6,BMSTYLE.water); if(s>0.35) fill(11,BMSTYLE.plaza);
@@ -1158,9 +1176,13 @@ function render(){
   if(zclip) ctx.clip(zclip,'evenodd');
   ctx.lineJoin='round'; ctx.lineCap='round';
   const hl=state.stopSel&&state.stopSel.routes; const close=view.s>=1.1;
-  if(!(hasItin||hl)) for(const r of netPaths()){ const big=r.cat==='EXPRESSO'||r.cat==='LIGEIRÃO';   // with a line or trip selected, the other lines are hidden (faded ones looked like extra grey lines)
+  const [nx0,ny1]=s2w(-40,-40), [nx1,ny0]=s2w(W+40,H+40);
+  if(!(hasItin||hl)) for(const r of netPaths()){ const bb=routeBox(r.ri); if(bb&&(bb[0]>nx1||bb[2]<nx0||bb[1]>ny1||bb[3]<ny0)) continue;   // off screen: not stroked
+    const big=r.cat==='EXPRESSO'||r.cat==='LIGEIRÃO';   // with a line or trip selected, the other lines are hidden (faded ones looked like extra grey lines)
     ctx.strokeStyle=routeColor(r.ri);
-    ctx.globalAlpha=(hasItin||hl)?(close?0.12:0.1):netAlpha(big); ctx.lineWidth=netWidth(big)/view.s; ctx.stroke(r.p); }
+    ctx.globalAlpha=(hasItin||hl)?(close?0.12:0.1):netAlpha(big); ctx.lineWidth=netWidth(big)/view.s;
+    if(r.p.parts&&view.s>0.22){ const m=80; for(const q of r.p.parts) if(q.x0-m<nx1&&q.x1+m>nx0&&q.y0-m<ny1&&q.y1+m>ny0) ctx.stroke(q.p); }   // zoomed in: only the pieces near the screen
+    else ctx.stroke(r.p); }
   const hp=state.stopSel&&state.stopSel.pats;
   if(hl){
     // dim everything underneath so the selection pops
@@ -1482,8 +1504,12 @@ function setupSearch(which){
   const show=()=>{ const raw=inp.value.trim(); const q=norm(raw);
     if(q.length<2||!searchIdx){ if(!searchIdx||(q&&!'my location minha localizacao'.includes(q))){box.style.display='none';return;} items=[meItem()]; act=-1; box.innerHTML=`<div data-i="0">${iconSVG('me')} ${tr('My location')}<small>${esc(items[0].sub)}</small></div>`; box.style.display='block'; return; }
     const words=q.split(/\s+/); const hasNum=/\d/.test(q); const ref0=searchRef();
-    const stops=searchIdx.filter(g=>words.every(w=>wAlt(w).some(a=>g.n.includes(a)))).map(g=>({label:g.name,sub:g.routes.slice(0,3).map(r=>D.routes[r][0]+' '+D.routes[r][1]).join(' · ')+(g.routes.length>3?' · '+tr(g.routes.length>4?'+{n} more lines':'+{n} more line',{n:g.routes.length-3}):''),x:g.x,y:g.y,kind:'stop',
-      sc:(g.n.startsWith(q)?-0.5:0.4)+(g.term?-2.4:0)+(g.tube?-0.6:0)-Math.min(g.routes.length,10)*0.02+(hasNum&&!/\d/.test(g.n)?1:0)+Math.min(Math.hypot(g.x-ref0.x,g.y-ref0.y),30000)/60000}));   // nearer first when names are alike
+    const alts=words.map(wAlt);
+    /* score matching stops cheaply; the line list shown under a stop is written only for the 25 best (most stops start with "Rua") */
+    const stops=[]; for(const g of searchIdx){ if(!alts.every(al=>al.some(a=>g.n.includes(a)))) continue;
+      stops.push({g,kind:'stop',sc:(g.n.startsWith(q)?-0.5:0.4)+(g.term?-2.4:0)+(g.tube?-0.6:0)-Math.min(g.routes.length,10)*0.02+(hasNum&&!/\d/.test(g.n)?1:0)+Math.min(Math.hypot(g.x-ref0.x,g.y-ref0.y),30000)/60000}); }   // nearer first when names are alike
+    stops.sort((a,b)=>a.sc-b.sc); stops.length=Math.min(stops.length,25);
+    for(const o of stops){ const g=o.g; o.label=g.name; o.x=g.x; o.y=g.y; o.sub=g.routes.slice(0,3).map(r=>D.routes[r][0]+' '+D.routes[r][1]).join(' · ')+(g.routes.length>3?' · '+tr(g.routes.length>4?'+{n} more lines':'+{n} more line',{n:g.routes.length-3}):''); }
     items=addrSearch(raw).concat(stops).sort((a,b)=>a.sc-b.sc).slice(0,25); if('my location minha localizacao'.includes(q)||q.startsWith('my loc')) items.unshift(meItem());
     const ic={stop:iconSVG('stop'),addr:iconSVG('pin'),bairro:iconSVG('home'),poi:iconSVG('pin'),me:iconSVG('me')};
     act=-1; box.innerHTML=items.length?items.map((g,i)=>`<div data-i="${i}">${(g.icon||ic[g.kind])} ${esc(dl(g.label))}<small>${esc(g.sub)}</small></div>`).join(''):`<div style="cursor:default;color:var(--muted)">${tr('Nothing found. Check the spelling, or tap Map.')}</div>`;
@@ -1508,7 +1534,7 @@ function setupSearch(which){
     box.style.opacity='0'; const a=P.animate([{transform:`translateY(${dy}px)`},{transform:'translateY(0)'}],{duration:440,easing:EASE});
     a.finished.then(fadeIn).catch(()=>{ if(!P.getAnimations().length) box.style.opacity=''; }); return a; };
   if(window.visualViewport){ const vvMove=()=>{ pin(); const g=P.getAnimations()[0]; if(!g){ place(); return; } if(box.style.display==='block'){ box.style.opacity='0'; g.finished.then(fadeIn).catch(()=>{}); } }; visualViewport.addEventListener('resize',vvMove); visualViewport.addEventListener('scroll',vvMove); }   // both fields listen: each hides its own list while the panel glides
-  inp.addEventListener('input',showP); inp.addEventListener('focus',()=>{ if(phone()&&!P.classList.contains('searching')) slide(()=>{ P.classList.remove('collapsed'); P.classList.add('searching'); pin(false); }); inp.select(); showP(); }); inp.addEventListener('click',()=>{ if(box.style.display!=='block') showP(); });
+  let typing=null; inp.addEventListener('input',()=>{ clearTimeout(typing); typing=setTimeout(showP,90); });   // search once typing pauses, not on every letter inp.addEventListener('focus',()=>{ if(phone()&&!P.classList.contains('searching')) slide(()=>{ P.classList.remove('collapsed'); P.classList.add('searching'); pin(false); }); inp.select(); showP(); }); inp.addEventListener('click',()=>{ if(box.style.display!=='block') showP(); });
   inp.addEventListener('blur',()=>setTimeout(()=>{ box.style.display='none'; if(!document.activeElement||!document.activeElement.matches('#fromIn,#toIn')){ if(P.classList.contains('searching')) slide(()=>{ P.classList.remove('searching'); P.style.top=''; }); box.style.cssText=''; draw(); } },180));
   inp.addEventListener('keydown',e=>{ if(e.key==='ArrowDown'){act=Math.min(items.length-1,act+1);} else if(e.key==='ArrowUp'){act=Math.max(0,act-1);} else if(e.key==='Enter'){choose(act<0?0:act);e.preventDefault();return;} else return; [...box.children].forEach((c,i)=>c.classList.toggle('act',i===act)); e.preventDefault(); });
   box.addEventListener('mousedown',e=>{ const d=e.target.closest('[data-i]'); if(d){ e.preventDefault(); choose(+d.dataset.i);} });
@@ -1746,7 +1772,7 @@ function dirOf_(pi){ const P=D.pats[pi];
 /* typical travel times between stops, measured from past days' GPS (tools/hist.py): per pattern the usual seconds between
    consecutive stops, and per day type and hour a traffic factor for each chunk of stops. Loaded when live tracking starts. */
 let HIST=null, histLoading=false;
-function loadHist(){ if(HIST||histLoading) return; histLoading=true; fetch('hist.json?v='+APP_VERSION).then(r=>r.ok?r.json():null).then(j=>{ if(j){ HIST=j; liveMatch(); liveDOM(); draw(); } }).catch(()=>{}).finally(()=>{ histLoading=false; }); }
+function loadHist(){ if(HIST||histLoading) return; histLoading=true; fetch('hist.json?v='+(FILEV.hist||APP_VERSION)).then(r=>r.ok?r.json():null).then(j=>{ if(j){ HIST=j; liveMatch(); liveDOM(); draw(); } }).catch(()=>{}).finally(()=>{ histLoading=false; }); }
 function histOf(P){ if(!HIST) return null; if(P.hist===undefined) P.hist=HIST[D.routes[P.route][0]+'|'+P[1]+'|'+D.stops.n[P.stops[0]]+'|'+P.stops.length]||null; return P.hist; }
 function histTravel(h,day,fa,fb,t){ if(fb<=fa) return 0; const rows=h[day]||h.u, hr=Math.floor((((t%86400)+86400)%86400)/3600), CH=HIST.ch||6; let row=null;
   if(rows){ let bd=99; for(const r of rows){ const d=Math.min(Math.abs(r[0]-hr),24-Math.abs(r[0]-hr)); if(d<bd){ bd=d; row=r; } } if(bd>2) row=null; }   // no data within 2 h: the line's usual times
@@ -2101,6 +2127,10 @@ setTimeout(checkUpdate,1500); document.addEventListener('visibilitychange',()=>{
   try{ await loadData(); }catch(e){ $('loadmsg').textContent=tr('Could not load the bus data ({e}).',{e:e.message}); return; }
   $('loading').classList.add('hide'); initTime(); resize(); updSeg();
   loadPlaces(); loadBasemap().then(loadWalk);
+  /* lay out the side-by-side bus lanes for the usual zoom levels while the phone is idle, so the first zoom in doesn't stall */
+  { const warm=[[0,-6],[0,-5],[1,-5],[1,-4],[1,-3],[1,-2],[2,-2],[2,-1],[2,0],[2,1],[2,2],[2,3]]; const next=()=>{ const w=warm.shift(); if(!w||!CH) return; netPathsAt(w[1],w[0]);   // [detail level, zoom bucket]
+      if(warm.length) (window.requestIdleCallback?requestIdleCallback(next,{timeout:4000}):setTimeout(next,400)); };
+    setTimeout(()=>window.requestIdleCallback?requestIdleCallback(next,{timeout:4000}):next(),2500); }
   startGPS(null);
   // initial view: whole network, unless a saved trip brings its own
   initialFit();
