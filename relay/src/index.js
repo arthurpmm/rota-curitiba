@@ -14,7 +14,7 @@ const DAY_FROM = 5.5, DAY_TO = 24;
 const curitibaHour = (ms = Date.now()) => (((ms / 3600000 - 3) % 24) + 24) % 24;
 const daytime = (ms = Date.now()) => { const h = curitibaHour(ms); return h >= DAY_FROM && h < DAY_TO; };
 const nextMorning = (ms = Date.now()) => { const h = curitibaHour(ms); return ms + ((DAY_FROM - h + 24) % 24 || 24) * 3600000; };
-const STALE_MS = 6 * 60 * 1000;     // forget buses not heard from for 6 min
+const STALE_MS = 12 * 60 * 1000;    // forget buses not heard from for 12 min (at night many report only every 3–7 min)
 const SAVE_MS = 30 * 1000;          // keep a copy of the positions in storage: a restart (redeploy, eviction) then
                                     // starts from them instead of an empty map while URBS sends its first round (~40 s)
 
