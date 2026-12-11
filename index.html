@@ -296,7 +296,7 @@ svg.mono{display:inline-block;vertical-align:-2px;flex:none}
 
 <script>
 "use strict";
-const APP_VERSION="2026-12-10.9";
+const APP_VERSION="2026-12-11.1";
 const FILEV={data:'dd2e94dff2',hist:'271d4a6e1b',places:'3ce709a7df',walk:'59d109d1fa',basemap:'3b0fa7241a',basemap_rmc:'334a197442'};   // data files' fingerprints (tools/stamp.py)
 /* ================= utilities ================= */
 const $ = id => document.getElementById(id);
@@ -1823,6 +1823,7 @@ function liveCands(pi,pos,day,n,col,maxF=Infinity){ const P=D.pats[pi], code=D.r
          accurate with that rule, and live predictions came out 1–2 min late) */
       let t=pr.f<0.05?Math.max(tf,tripTime(P,day,bj,0)):tf;
       t+=histTravel(hp,day,pr.f,pos,t);
+      if(t<n-90) continue;   // it should have reached the stop over 1½ min ago with no newer position: it has most likely passed (still on the map)
       /* checked on past days (Dec 2026, trips not used to build the times): within 2 min for 93% of arrivals 5–10 min ahead, 78% at 10–20 min.
          Live (9 Dec, 175 arrivals): shown ~40 s + 13% of the time left early, capped at 2¼ min, so buses rarely come before the time
          shown (more than 1 min before: 9–18%, was 19–44%) while waits stay short */
@@ -1834,6 +1835,7 @@ function liveCands(pi,pos,day,n,col,maxF=Infinity){ const P=D.pats[pi], code=D.r
     if(bd<0) for(let q=Math.max(1,Math.ceil(pr.f-0.3));q<=pos&&q<P.stops.length-1;q++){ const g=searchIdx[stopGroup[P.stops[q]]]; if(g&&g.term){ bd=0; break; } }
     /* measured against real arrivals (Dec 2026, 143 stops): buses reach the stop 2–3 min before the schedule-based estimate,
        more the further away they are. Shown a little earlier so you are at the stop in time: 0.8 min + 12% of the time left, ≤ 2 min */
+    if(wrapD(tripTime(P,day,bj,pos)+bd-n)<-90) continue;   // most likely passed already (see above)
     const left=Math.max(0,wrapD(tripTime(P,day,bj,pos)+bd-n)), early=Math.min(120,48+0.12*left);
     const shown=n+Math.max(0,left-early); out.push({b,eta:shown,delay:shown-tripTime(P,day,bj,pos),trip:bj}); }
   /* a bus waiting at the terminal where this direction starts: no guess about when it really leaves (that was ~9 min off).

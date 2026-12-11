@@ -53,14 +53,20 @@ export class LiveFeed {
     this.buses = new Map();          // id -> [id, line, lat, lon, "HH:MM", status, dir, nextName, nextTime, tabela, receivedMs]
     this.conn = null; this.connecting = null; this.connectedAt = 0; this.lastReq = 0;
     this.lastMsg = 0; this.mode = ""; this.err = ""; this.ping = null; this.msgs = 0;
-    this.savedAt = 0; this.restoredAt = 0;
+    this.savedAt = 0; this.restoredAt = 0; this.log = [];
     state.blockConcurrencyWhile(async () => {
+      try { this.log = (await state.storage.get("log")) || []; } catch (e) {}
+      this.note("start");
       try {
         const s = await state.storage.get("buses");
         if (s && Date.now() - s.t < STALE_MS) { for (const b of s.b) this.buses.set(b[0], b); this.restoredAt = s.t; this.savedAt = Date.now(); }
       } catch (e) {}
     });
   }
+
+  // what happened when (restarts, disconnections), kept in storage and shown on /status, to find why the feed pauses
+  note(ev) { this.log.push([Date.now(), ev, this.msgs, this.lastMsg]); if (this.log.length > 60) this.log.splice(0, this.log.length - 60);
+    this.state.storage.put("log", this.log).catch(() => {}); }
 
   save() {
     if (Date.now() - this.savedAt < SAVE_MS) return;
@@ -74,7 +80,8 @@ export class LiveFeed {
     await this.state.storage.setAlarm(Date.now() + 60 * 1000);
     this.ensure();
     if (url.pathname === "/status") {
-      return json({ connected: !!this.conn, mode: this.mode, since: this.connectedAt, lastMsg: this.lastMsg, msgs: this.msgs, buses: this.buses.size, restored: this.restoredAt, err: this.err });
+      return json({ connected: !!this.conn, mode: this.mode, since: this.connectedAt, lastMsg: this.lastMsg, msgs: this.msgs, buses: this.buses.size, restored: this.restoredAt, err: this.err,
+        log: this.log.map(([t, ev, m, l]) => [new Date(t - 3 * 3600000).toISOString().slice(5, 19).replace("T", " "), ev, m, l ? Math.round((t - l) / 1000) + " s since last message" : ""]) });
     }
     const lines = new Set((url.searchParams.get("l") || "").split(",").map(s => s.trim()).filter(Boolean).slice(0, 40));
     const now = Date.now(), out = [];
@@ -92,21 +99,24 @@ export class LiveFeed {
     if (!daytime() && Date.now() - this.lastReq > IDLE_MS) {           // night and unused: disconnect until the morning
       this.close("idle"); await this.state.storage.setAlarm(nextMorning()); return;
     }
-    await this.state.storage.setAlarm(Date.now() + 60 * 1000);
-    if (this.conn && Date.now() - this.lastMsg > 3 * 60 * 1000) this.close("silent");   // reconnect on next request
+    await this.state.storage.setAlarm(Date.now() + 30 * 1000);
+    /* URBS sends every bus's position in a burst about once a minute: none for 2½ min means the feed is stuck, even if the
+       connection still answers pings. Reconnect. */
+    if (this.conn && Date.now() - Math.max(this.lastPos || 0, this.connectedAt) > 150 * 1000) this.close("no positions for 2½ min");
     this.ensure();
   }
 
   ensure() {
     if (this.conn || this.connecting) return;
-    this.connecting = this.open().then(c => { this.conn = c; this.connectedAt = Date.now(); this.lastMsg = Date.now(); this.err = ""; })
-      .catch(e => { this.err = String(e && e.message || e); })
+    this.connecting = this.open().then(c => { this.conn = c; this.connectedAt = Date.now(); this.lastMsg = Date.now(); this.err = ""; this.note("connected (" + this.mode + ")"); })
+      .catch(e => { this.err = String(e && e.message || e); this.note("connect failed: " + this.err); })
       .finally(() => { this.connecting = null; });
   }
 
   close(why) {
     if (this.ping) clearInterval(this.ping); this.ping = null;
     try { this.conn && this.conn.close(); } catch (e) {}
+    if (this.conn || why) this.note("close: " + (why || "") + " (connected " + Math.round((Date.now() - this.connectedAt) / 60000) + " min)");
     this.conn = null; if (why) this.err = why;
   }
 
@@ -137,6 +147,7 @@ export class LiveFeed {
     if (!t.startsWith("42[\"carro ")) return;
     let ev; try { ev = JSON.parse(t.slice(2)); } catch (e) { return; }
     const d = ev[1]; if (!d || !d.ID_VEICULO) return;
+    this.lastPos = Date.now();
     if (d.RECOLHE) { this.buses.delete(d.ID_VEICULO); return; }
     const s = Array.isArray(d.SENTIDO) ? d.SENTIDO : [];
     const st = /ATRAS/i.test(d.SITUACAO || "") ? "late" : /ADIANT/i.test(d.SITUACAO || "") ? "early" : /HOR/i.test(d.SITUACAO || "") ? "ok" : "";
@@ -167,13 +178,18 @@ async function openTcpWS(host, port, tls, origin, h) {
   const key = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
   await w.write(new TextEncoder().encode(`GET ${PATH} HTTP/1.1\r\nHost: ${host}:${port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: ${key}\r\nSec-WebSocket-Version: 13\r\nOrigin: ${origin}\r\nUser-Agent: ${UA}\r\n\r\n`));
   // read the HTTP response head
-  let buf = new Uint8Array(0);
-  const more = async () => { const { value, done } = await rd.read(); if (done) throw new Error("socket closed"); const n = new Uint8Array(buf.length + value.length); n.set(buf); n.set(value, buf.length); buf = n; };
+  /* incoming bytes: one growing store read from `st`; appending no longer copies everything received so far (URBS sends
+     ~2,700 positions in one burst a minute, and copying the whole buffer on every chunk added up) */
+  let store = new Uint8Array(1 << 16), st = 0, en = 0;
+  const avail = () => en - st, at = i => store[st + i], view = (a, b) => store.subarray(st + a, st + b), drop = n => { st += n; if (st === en) st = en = 0; };
+  const more = async () => { const { value, done } = await rd.read(); if (done) throw new Error("socket closed");
+    if (en + value.length > store.length) { const keep = en - st, ns = new Uint8Array(Math.max(store.length, (keep + value.length) * 2)); ns.set(store.subarray(st, en)); store = ns; st = 0; en = keep; }
+    store.set(value, en); en += value.length; };
   let end = -1;
-  while ((end = indexOfCRLF2(buf)) < 0) { await more(); if (buf.length > 16384) throw new Error("bad handshake"); }
-  const head = new TextDecoder().decode(buf.subarray(0, end));
+  while ((end = indexOfCRLF2(view(0, avail()))) < 0) { await more(); if (avail() > 16384) throw new Error("bad handshake"); }
+  const head = new TextDecoder().decode(view(0, end));
   if (!/^HTTP\/1\.1 101/.test(head)) throw new Error("handshake: " + head.split("\r\n")[0]);
-  buf = buf.subarray(end + 4);
+  drop(end + 4);
   let closed = false;
   const sendFrame = (op, payload) => {
     const n = payload.length, hdr = n < 126 ? 2 : n < 65536 ? 4 : 10;
@@ -192,15 +208,15 @@ async function openTcpWS(host, port, tls, origin, h) {
     const dec = new TextDecoder(); let parts = [], partOp = 0;
     try {
       for (;;) {
-        while (buf.length < 2) await more();
-        const b0 = buf[0], b1 = buf[1]; let len = b1 & 127, off = 2;
-        if (len === 126) { while (buf.length < 4) await more(); len = (buf[2] << 8) | buf[3]; off = 4; }
-        else if (len === 127) { while (buf.length < 10) await more(); len = 0; for (let i = 2; i < 10; i++) len = len * 256 + buf[i]; off = 10; }
+        while (avail() < 2) await more();
+        const b0 = at(0), b1 = at(1); let len = b1 & 127, off = 2;
+        if (len === 126) { while (avail() < 4) await more(); len = (at(2) << 8) | at(3); off = 4; }
+        else if (len === 127) { while (avail() < 10) await more(); len = 0; for (let i = 2; i < 10; i++) len = len * 256 + at(i); off = 10; }
         const masked = b1 & 128; const mk = masked ? 4 : 0;
-        while (buf.length < off + mk + len) await more();
-        let p = buf.slice(off + mk, off + mk + len);
-        if (masked) { const m = buf.subarray(off, off + 4); for (let i = 0; i < p.length; i++) p[i] ^= m[i & 3]; }
-        buf = buf.subarray(off + mk + len);
+        while (avail() < off + mk + len) await more();
+        let p = view(off + mk, off + mk + len).slice();
+        if (masked) { const m = view(off, off + 4); for (let i = 0; i < p.length; i++) p[i] ^= m[i & 3]; }
+        drop(off + mk + len);
         const op = b0 & 15, fin = b0 & 128;
         if (op === 8) break;
         if (op === 9) { sendFrame(10, p).catch(() => {}); continue; }
