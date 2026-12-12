@@ -296,6 +296,13 @@ for P in pats:
                     r is None or plen(rg) <= 1.5 * plen(r) + 300 or (undriven(gcells[ri], rg) < 30 and plen(rg) <= 3 * plen(r) + 500))
                 for rg in (route(ri, a, b, back=seq[-1][0] if seq else None), route(ri, a, b)):
                     if ok(rg): r = rg; break
+            # a bus does not turn around on the spot at a stop: when the path goes straight back the way it came, go
+            # round instead (a station or terminal loop, a block) if that is at most 250 m longer and, with GPS, the buses drove it
+            if r and seq and r[0] == seq[-1][0]:
+                for sh in (True, False):
+                    rb = route(ri, a, b, shape=sh, back=seq[-1][0])
+                    if rb and plen(rb) <= plen(r) + 250 and (ri not in gcells or undriven(gcells[ri], rb) <= undriven(gcells[ri], r) + 20):
+                        r = rb; break
             cache[key] = r
         r = cache[key]
         if r is None:                       # no road path (outside the mapped streets): follow the URBS shape instead
